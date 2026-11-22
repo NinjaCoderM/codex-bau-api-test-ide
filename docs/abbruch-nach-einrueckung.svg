@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 480" width="1000" height="480" role="img" aria-labelledby="title description">
+  <title id="title">Abbruch und Fortsetzung nach Einrückung</title>
+  <desc id="description">init auf Spalte 5 besteht. saveDraft auf Spalte 9 schlägt fehl. approve auf Spalte 13 und read auf Spalte 9 werden übersprungen. Beim nächsten init auf Spalte 5 läuft der Test weiter.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#54677f"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Segoe UI", system-ui, sans-serif; fill: #172435; }
+    .label { font-size: 21px; font-weight: 650; }
+    .status { font-size: 16px; font-weight: 650; text-anchor: end; }
+    .caption { font-size: 17px; fill: #46566a; }
+    .node { fill: #fff; stroke: #9eacc0; stroke-width: 1.5; }
+    .failed { fill: #fbe7e7; stroke: #b67a7a; stroke-width: 1.5; }
+    .skipped { fill: #e8edf4; stroke: #9eacc0; stroke-width: 1.5; }
+    .continued { fill: #e4f2ec; stroke: #7eac96; stroke-width: 1.5; }
+    .arrow { fill: none; stroke: #54677f; stroke-width: 2; marker-end: url(#arrow); }
+    .dashed { stroke-dasharray: 5 4; }
+  </style>
+  <rect width="1000" height="480" rx="20" fill="#edf1f6"/>
+  <rect x="20" y="18" width="960" height="444" rx="14" fill="#f9fbfd" stroke="#ccd5e0"/>
+
+  <path class="arrow" d="M440 89V120"/>
+  <path class="arrow dashed" d="M440 171V206"/>
+  <path class="arrow dashed" d="M440 257V292"/>
+  <path class="arrow" d="M440 343V378"/>
+
+  <rect class="node" x="66" y="39" width="490" height="50" rx="9"/>
+  <text class="label" x="83" y="71">Spalte 5 · init</text>
+  <text class="status" x="536" y="70">PASSED</text>
+
+  <rect class="failed" x="124" y="121" width="490" height="50" rx="9"/>
+  <text class="label" x="141" y="153">Spalte 9 · saveDraft</text>
+  <text class="status" x="594" y="152">FAILED</text>
+  <text class="caption" x="455" y="194">Tiefer eingerückt</text>
+
+  <rect class="skipped" x="182" y="207" width="490" height="50" rx="9"/>
+  <text class="label" x="199" y="239">Spalte 13 · approve</text>
+  <text class="status" x="652" y="238">SKIPPED</text>
+  <text class="caption" x="455" y="280">Gleiche Einrückung wie saveDraft</text>
+
+  <rect class="skipped" x="124" y="293" width="490" height="50" rx="9"/>
+  <text class="label" x="141" y="325">Spalte 9 · read</text>
+  <text class="status" x="594" y="324">SKIPPED</text>
+  <text class="caption" x="455" y="366">Erste Aktion weiter links</text>
+
+  <rect class="continued" x="66" y="379" width="490" height="50" rx="9"/>
+  <text class="label" x="83" y="411">Spalte 5 · nächstes init</text>
+  <text class="status" x="536" y="410">wird ausgeführt</text>
+</svg>

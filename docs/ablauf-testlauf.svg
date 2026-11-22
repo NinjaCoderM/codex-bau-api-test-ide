@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 712" width="1000" height="712" role="img" aria-labelledby="title description">
+  <title id="title">Flussdiagramm vom DSL-Text zum Testergebnis</title>
+  <desc id="description">Der Editor lässt den DSL-Text analysieren. Bei DSL-Fehlern markiert er die Stelle rot, zeigt die Meldung und sperrt den Testlauf. Bei fehlerfreiem Text ist Run möglich. Die Engine validiert den Text erneut und führt bei gültiger DSL den Workflow aus. Danach zeigt die IDE den Ergebnisbaum.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#54677f"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Segoe UI", system-ui, sans-serif; fill: #172435; }
+    .label { font-size: 21px; font-weight: 650; text-anchor: middle; }
+    .detail { font-size: 17px; fill: #46566a; text-anchor: middle; }
+    .branch { font-size: 16px; font-weight: 600; fill: #46566a; }
+    .node { fill: #fff; stroke: #9eacc0; stroke-width: 1.5; }
+    .decision { fill: #e5eefb; stroke: #7590b3; stroke-width: 1.5; }
+    .error { fill: #fbe7e7; stroke: #b67a7a; stroke-width: 1.5; }
+    .result { fill: #e4f2ec; stroke: #7eac96; stroke-width: 1.5; }
+    .arrow { fill: none; stroke: #54677f; stroke-width: 2.25; stroke-linejoin: round; marker-end: url(#arrow); }
+  </style>
+
+  <rect width="1000" height="712" rx="20" fill="#edf1f6"/>
+  <rect x="20" y="18" width="960" height="676" rx="14" fill="#f9fbfd" stroke="#ccd5e0"/>
+
+  <path class="arrow" d="M290 92V115"/>
+  <path class="arrow" d="M290 180V205"/>
+  <path class="arrow" d="M435 252H565"/>
+  <path class="arrow" d="M290 297V329"/>
+  <path class="arrow" d="M290 390V413"/>
+  <path class="arrow" d="M435 460H765V299"/>
+  <path class="arrow" d="M290 505V534"/>
+  <path class="arrow" d="M290 594V622"/>
+
+  <rect class="node" x="64" y="38" width="452" height="54" rx="10"/>
+  <text class="label" x="290" y="72">Editor: DSL bearbeiten</text>
+
+  <rect class="node" x="64" y="117" width="452" height="63" rx="10"/>
+  <text class="label" x="290" y="144">DSL analysieren</text>
+  <text class="detail" x="290" y="166">POST /api/analyze</text>
+
+  <path class="decision" d="M290 207L435 252L290 297L145 252Z"/>
+  <text class="label" x="290" y="259">DSL-Fehler?</text>
+  <text class="branch" x="480" y="239">Ja</text>
+  <text class="branch" x="304" y="319">Nein</text>
+
+  <rect class="error" x="568" y="204" width="392" height="91" rx="10"/>
+  <text class="label" x="764" y="236">Editor zeigt DSL-Fehler</text>
+  <text class="detail" x="764" y="259">Text rot markieren · Meldung anzeigen</text>
+  <text class="detail" x="764" y="281">Run gesperrt</text>
+
+  <rect class="node" x="64" y="332" width="452" height="58" rx="10"/>
+  <text class="label" x="290" y="356">Run klicken</text>
+  <text class="detail" x="290" y="378">POST /api/run</text>
+
+  <path class="decision" d="M290 415L435 460L290 505L145 460Z"/>
+  <text class="label" x="290" y="456">DSL gültig?</text>
+  <text class="detail" x="290" y="479">Engine prüft erneut</text>
+  <text class="branch" x="461" y="446">Nein · INVALID</text>
+  <text class="branch" x="304" y="526">Ja</text>
+
+  <rect class="node" x="64" y="537" width="452" height="57" rx="10"/>
+  <text class="label" x="290" y="572">Workflow führt HTTP-Schritte aus</text>
+
+  <rect class="result" x="64" y="625" width="452" height="51" rx="10"/>
+  <text class="label" x="290" y="657">IDE zeigt Ergebnisbaum</text>
+</svg>

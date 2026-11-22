@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 518" width="1040" height="518" role="img" aria-labelledby="title description">
+  <title id="title">Ergebnisbaum eines Testlaufs mit Berechtigungsfehler</title>
+  <desc id="description">Der Test ist fehlgeschlagen. Die Aktion init und ihr HTTP-Schritt mit Status 201 sind bestanden. In saveDraft liefert die Berechtigungsabfrage HTTP 200, aber das Operationsrecht documents.saveDraft fehlt. Der Document-Aufruf sowie die Aktionen approve und read sind übersprungen.</desc>
+  <style>
+    text { font-family: "Segoe UI", system-ui, sans-serif; fill: #172435; }
+    .title { font-size: 25px; font-weight: 650; }
+    .heading { font-size: 15px; font-weight: 600; fill: #46566a; }
+    .label { font-size: 18px; }
+    .test { font-weight: 650; }
+    .detail { font-size: 15px; fill: #a42c32; }
+    .status { font-size: 14px; font-weight: 700; text-anchor: middle; }
+    .passed { fill: #166540; }
+    .failed { fill: #98252c; }
+    .skipped { fill: #45546a; }
+    .muted { fill: #526278; }
+    .tree { fill: none; stroke: #9aa9bc; stroke-width: 2; stroke-linecap: round; }
+    .caret { fill: none; stroke: #526278; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <rect width="1040" height="518" rx="20" fill="#edf1f6"/>
+  <rect x="20" y="18" width="1000" height="482" rx="14" fill="#fff" stroke="#ccd5e0"/>
+  <text class="title" x="44" y="62">Testergebnis</text>
+
+  <rect x="36" y="84" width="968" height="42" rx="8" fill="#edf1f6"/>
+  <text class="heading" x="52" y="111">Test / Aktion / HTTP-Schritt</text>
+  <text class="heading" x="676" y="111" text-anchor="middle">HTTP</text>
+  <text class="heading" x="895" y="111" text-anchor="middle">Ergebnis</text>
+  <rect x="36" y="306" width="968" height="57" rx="8" fill="#fdf1f1"/>
+
+  <path class="tree" d="M58 173v25h26 M98 215v248m0-222h15m-15 42h15m-15 138h15m-15 42h15 M138 299v80m0-49h15m-15 49h15"/>
+  <path class="caret" d="M51 152l6 6 6-6 M92 194l6 6 6-6 M119 278l6 6 6-6 M120 416l5 5-5 5 M120 458l5 5-5 5"/>
+
+  <text class="label test" x="75" y="162">Freigegebenes Baudokument öffnen</text>
+  <text class="label" x="115" y="204">init</text>
+  <text class="label" x="145" y="247">Document · initDocument</text>
+  <text class="label" x="145" y="289">saveDraft</text>
+  <text class="label" x="169" y="333">Schema and Permission API · getRolePermissions</text>
+  <text class="detail" x="169" y="354">Operationsrecht documents.saveDraft fehlt.</text>
+  <text class="label" x="169" y="385">Document · saveDraft</text>
+  <text class="label" x="145" y="427">approve</text>
+  <text class="label" x="145" y="469">read</text>
+
+  <g class="label" text-anchor="middle">
+    <text x="676" y="247">201</text>
+    <text x="676" y="333">200</text>
+    <text class="muted" x="676" y="385">—</text>
+  </g>
+
+  <g>
+    <rect x="836" y="140" width="118" height="30" rx="15" fill="#fbe1e0"/>
+    <text class="status failed" x="895" y="160">FAILED</text>
+    <rect x="836" y="182" width="118" height="30" rx="15" fill="#e1f3e9"/>
+    <text class="status passed" x="895" y="202">PASSED</text>
+    <rect x="836" y="224" width="118" height="30" rx="15" fill="#e1f3e9"/>
+    <text class="status passed" x="895" y="244">PASSED</text>
+    <rect x="836" y="266" width="118" height="30" rx="15" fill="#fbe1e0"/>
+    <text class="status failed" x="895" y="286">FAILED</text>
+    <rect x="836" y="311" width="118" height="30" rx="15" fill="#fbe1e0"/>
+    <text class="status failed" x="895" y="331">FAILED</text>
+    <rect x="836" y="362" width="118" height="30" rx="15" fill="#e8edf4"/>
+    <text class="status skipped" x="895" y="382">SKIPPED</text>
+    <rect x="836" y="404" width="118" height="30" rx="15" fill="#e8edf4"/>
+    <text class="status skipped" x="895" y="424">SKIPPED</text>
+    <rect x="836" y="446" width="118" height="30" rx="15" fill="#e8edf4"/>
+    <text class="status skipped" x="895" y="466">SKIPPED</text>
+  </g>
+</svg>

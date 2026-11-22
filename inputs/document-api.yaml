@@ -1,0 +1,432 @@
+openapi: 3.1.0
+info:
+  title: Document API
+  version: 1.0.0
+  description: |
+    Demonstrations-API für rollenabhängige Dokumentenverarbeitung und API-Workflow-Tests.
+    Ein Dokument wird initialisiert oder gesucht, als Entwurf gespeichert und anschließend
+    freigegeben. Erst die freigegebene Version ist regulär lesbar.
+
+    ACHTUNG: Die Rolle ErrorFall erzeugt absichtlich einen fehlerhaften Datensatz:
+    bei der Initialisierung bleibt internalComment null, weil die Rolle weder Lese-
+    noch Schreibrecht hat. Nach der Freigabe führt das Lesen durch Administrator
+    absichtlich zu HTTP 500 (simulierte NullPointerException). Dies ist ein
+    Testdefekt und KEIN empfohlenes Produktionsverhalten.
+
+    Die Kopfzeile X-Role simuliert den authentifizierten Rollen-Kontext. In einem
+    produktiven System müsste die Rolle serverseitig aus einer geprüften
+    Authentifizierung abgeleitet werden.
+servers:
+  - url: http://localhost:8080
+    description: Lokale Testimplementierung
+security:
+  - RoleHeader: []
+tags:
+  - name: Documents
+paths:
+  /documents/init:
+    post:
+      tags: [Documents]
+      operationId: initDocument
+      summary: Neues Dokument rollenabhängig initialisieren
+      description: |
+        Erstellt einen Entwurf mit neuer documentId und draftVersion=1.
+        Wenn die Rolle für internalComment Schreibrecht besitzt, wird intern
+        der Defaultwert "" gesetzt (Sachbearbeiter, Administrator).
+        Für ErrorFall wird internalComment absichtlich als null initialisiert.
+        Das Feld wird nur bei Leserecht in der Antwort ausgegeben.
+      parameters:
+        - $ref: '#/components/parameters/RoleHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InitDocumentRequest'
+            examples:
+              newDocument:
+                value:
+                  projectName: Baustelle Nord
+                  contractor: Muster Bau GmbH
+      responses:
+        '201':
+          description: Entwurf initialisiert. Dokumentfelder werden entsprechend den Leserechten ausgegeben.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftDocumentResponse'
+              examples:
+                sachbearbeiter:
+                  summary: Sachbearbeiter sieht internen Kommentar nicht
+                  value:
+                    documentId: 62b8ca8e-52ce-4e18-a497-05ed47a29e49
+                    draftVersion: 1
+                    status: DRAFT
+                    projectName: Baustelle Nord
+                    contractor: Muster Bau GmbH
+                errorFall:
+                  summary: ErrorFall sieht internen Kommentar ebenfalls nicht
+                  value:
+                    documentId: e5e15d5c-e94a-46c0-b9c0-6bb89e705c13
+                    draftVersion: 1
+                    status: DRAFT
+                    projectName: Baustelle Nord
+                    contractor: Muster Bau GmbH
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /documents/search:
+    post:
+      tags: [Documents]
+      operationId: searchDocuments
+      summary: Bestehende freigegebene Dokumente suchen
+      description: Liefert Treffer nur, wenn die Rolle die Dokumente sehen darf. Die Antwort enthält keine intern geschützten Felder.
+      parameters:
+        - $ref: '#/components/parameters/RoleHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentSearchRequest'
+      responses:
+        '200':
+          description: Trefferliste
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DocumentSearchItem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /documents/{documentId}/draft:
+    get:
+      tags: [Documents]
+      operationId: getDraft
+      summary: Aktuellen Entwurf rollenabhängig lesen
+      description: |
+        Gibt nur lesbare Felder der Entwurfsversion zurück. Ein Sachbearbeiter
+        und ErrorFall sehen internalComment nicht. Ein Administrator sieht
+        den Wert auch im Entwurf, einschließlich null im absichtlichen Fehlerfall.
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+        - $ref: '#/components/parameters/RoleHeader'
+      responses:
+        '200':
+          description: Entwurf
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftDocumentResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Documents]
+      operationId: saveDraft
+      summary: Entwurfsänderungen vorspeichern
+      description: |
+        Speichert Änderungen ausschließlich in der Entwurfsversion.
+        Nicht übermittelte Felder bleiben unverändert. internalComment wird
+        hier NICHT automatisch mit "" oder null belegt; diese rollenabhängige
+        Defaultbelegung findet NUR beim init statt.
+        Übermittelte, aber nicht schreibberechtigte Felder führen zu 403.
+        Wenn internalComment absichtlich übermittelt wird, darf nur eine
+        Rolle mit Schreibrecht den Wert ändern. PUT wird für dieses
+        Beispiel als partielle Aktualisierung definiert (kein Ersatz
+        des gesamten Dokuments).
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+        - $ref: '#/components/parameters/RoleHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDraftRequest'
+            examples:
+              updateDescription:
+                value:
+                  description: Rohbau abgeschlossen
+              changeInternalComment:
+                summary: Nur für Rollen mit Schreibrecht
+                value:
+                  internalComment: Interne Rückfrage offen
+      responses:
+        '200':
+          description: Aktualisierter Entwurf, rollenabhängig gefiltert
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftDocumentResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Dokument kann in diesem Status nicht geändert werden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /documents/{documentId}/approve:
+    post:
+      tags: [Documents]
+      operationId: approveDocument
+      summary: Entwurf freigeben und veröffentlichen
+      description: |
+        Sachbearbeiter und ErrorFall dürfen für das Testszenario ihre Entwürfe
+        freigeben. Der Entwurf wird als veröffentlichte Version gespeichert.
+        Freigegeben bedeutet nicht, dass geschützte Felder jeder Rolle
+        sichtbar werden. Die veröffentlichten Daten unterliegen weiterhin
+        den Berechtigungen der Schema and Permission API.
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+        - $ref: '#/components/parameters/RoleHeader'
+      responses:
+        '200':
+          description: Entwurf freigegeben
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Es gibt keinen freizugebenden Entwurf
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /documents/{documentId}:
+    get:
+      tags: [Documents]
+      operationId: getPublishedDocument
+      summary: Freigegebenes Dokument rollenabhängig öffnen
+      description: |
+        Liefert nur Felder, für die die Rolle Leserecht besitzt.
+        internalComment fehlt für Sachbearbeiter und ErrorFall vollständig
+        in der Antwort (nicht mit null ausgeben).
+        Ist der intern gespeicherte Wert beim Administrator-Lesezugriff null,
+        wirft die absichtlich fehlerhafte Testimplementierung eine
+        NullPointerException und gibt HTTP 500 zurück. Die OpenAPI
+        beschreibt das beobachtbare Fehlerverhalten, nicht Java-Details.
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+        - $ref: '#/components/parameters/RoleHeader'
+      responses:
+        '200':
+          description: Freigegebenes Dokument mit rollenabhängiger Feldsicht
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishedDocumentResponse'
+              examples:
+                administrator:
+                  value:
+                    documentId: 62b8ca8e-52ce-4e18-a497-05ed47a29e49
+                    publishedVersion: 1
+                    status: APPROVED
+                    projectName: Baustelle Nord
+                    contractor: Muster Bau GmbH
+                    description: Rohbau abgeschlossen
+                    internalComment: ''
+                sachbearbeiter:
+                  value:
+                    documentId: 62b8ca8e-52ce-4e18-a497-05ed47a29e49
+                    publishedVersion: 1
+                    status: APPROVED
+                    projectName: Baustelle Nord
+                    contractor: Muster Bau GmbH
+                    description: Rohbau abgeschlossen
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          description: Absichtlich simulierter NullPointerException-Defekt bei null im internalComment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentRenderError'
+              example:
+                code: DOCUMENT_RENDER_ERROR
+                message: Failed to render internalComment
+                exceptionType: NullPointerException
+components:
+  securitySchemes:
+    RoleHeader:
+      type: apiKey
+      in: header
+      name: X-Role
+      description: Nur für Tests; ersetzt keine Authentifizierung
+  parameters:
+    RoleHeader:
+      name: X-Role
+      in: header
+      required: true
+      description: 'Testrolle: Administrator, Sachbearbeiter oder ErrorFall'
+      schema:
+        type: string
+        enum: [Administrator, Sachbearbeiter, ErrorFall]
+    DocumentId:
+      name: documentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    InitDocumentRequest:
+      type: object
+      additionalProperties: false
+      required: [projectName, contractor]
+      properties:
+        projectName:
+          type: string
+          minLength: 1
+        contractor:
+          type: string
+          minLength: 1
+    DocumentSearchRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        projectName:
+          type: string
+        contractor:
+          type: string
+        documentId:
+          type: string
+          format: uuid
+    DocumentSearchItem:
+      type: object
+      required: [documentId, projectName, status]
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        projectName:
+          type: string
+        status:
+          type: string
+          const: APPROVED
+    UpdateDraftRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      description: |
+        Nur explizit angegebene Felder werden aktualisiert. Für internalComment
+        ist null explizit verboten, um unbeabsichtigtes Löschen zu vermeiden.
+        '' ist ein gültiger String-Wert, sofern die Rolle Schreibrecht hat.
+      properties:
+        projectName:
+          type: string
+          minLength: 1
+        contractor:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        internalComment:
+          type: string
+    DraftDocumentResponse:
+      type: object
+      additionalProperties: false
+      required: [documentId, draftVersion, status, projectName, contractor]
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        draftVersion:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          const: DRAFT
+        projectName:
+          type: string
+        contractor:
+          type: string
+        description:
+          type: string
+        internalComment:
+          description: Nur bei Leseberechtigung enthalten; im Fehler-Entwurf ggf. null
+          type: [string, 'null']
+    PublishedDocumentResponse:
+      type: object
+      additionalProperties: false
+      required: [documentId, publishedVersion, status, projectName, contractor]
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        publishedVersion:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          const: APPROVED
+        projectName:
+          type: string
+        contractor:
+          type: string
+        description:
+          type: string
+        internalComment:
+          description: Nur bei Leseberechtigung vorhanden; bei Administrator immer String, andernfalls simulierte HTTP 500-Antwort
+          type: string
+    ApprovalResponse:
+      type: object
+      required: [documentId, publishedVersion, status]
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        publishedVersion:
+          type: integer
+        status:
+          type: string
+          const: APPROVED
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        exceptionType:
+          type: string
+    DocumentRenderError:
+      type: object
+      required: [code, message, exceptionType]
+      properties:
+        code:
+          type: string
+          const: DOCUMENT_RENDER_ERROR
+        message:
+          type: string
+        exceptionType:
+          type: string
+          const: NullPointerException
+  responses:
+    Forbidden:
+      description: Zugriff bzw. Feldänderung nicht erlaubt
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    NotFound:
+      description: Dokument nicht gefunden
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'

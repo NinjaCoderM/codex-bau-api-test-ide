@@ -1,0 +1,156 @@
+openapi: 3.1.0
+info:
+  title: Schema and Permission API
+  version: 1.0.0
+  description: |
+    Liefert Rollen und die für die Document API geltenden Berechtigungen.
+    read und write sind getrennte Berechtigungen. Eine nicht lesbare Eigenschaft
+    darf in Dokumentantworten nicht erscheinen, selbst wenn sie schreibbar ist.
+    Die Rolle ErrorFall ist eine absichtlich fehlerauslösende Testrolle.
+servers:
+  - url: http://localhost:8081
+    description: Lokale Testimplementierung
+tags:
+  - name: Schema and Permission
+paths:
+  /roles:
+    get:
+      tags: [Schema and Permission]
+      operationId: listRoles
+      summary: Verfügbare Rollen abfragen
+      responses:
+        '200':
+          description: Rollen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roles]
+                properties:
+                  roles:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Role'
+              example:
+                roles:
+                  - roleId: Administrator
+                    displayName: Administrator
+                  - roleId: Sachbearbeiter
+                    displayName: Sachbearbeiter
+                  - roleId: ErrorFall
+                    displayName: ErrorFall (Testrolle)
+  /roles/{roleId}/permissions:
+    get:
+      tags: [Schema and Permission]
+      operationId: getRolePermissions
+      summary: API- und Feldberechtigungen für eine Rolle abrufen
+      parameters:
+        - name: roleId
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [Administrator, Sachbearbeiter, ErrorFall]
+      responses:
+        '200':
+          description: Berechtigungen dieser Rolle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RolePermissions'
+              examples:
+                administrator:
+                  value:
+                    roleId: Administrator
+                    operations: [documents.init, documents.search, documents.getDraft, documents.saveDraft, documents.approve, documents.getPublished]
+                    fields:
+                      projectName: {read: true, write: true}
+                      contractor: {read: true, write: true}
+                      description: {read: true, write: true}
+                      internalComment: {read: true, write: true}
+                sachbearbeiter:
+                  value:
+                    roleId: Sachbearbeiter
+                    operations: [documents.init, documents.search, documents.getDraft, documents.saveDraft, documents.approve, documents.getPublished]
+                    fields:
+                      projectName: {read: true, write: true}
+                      contractor: {read: true, write: true}
+                      description: {read: true, write: true}
+                      internalComment: {read: false, write: true}
+                errorFall:
+                  value:
+                    roleId: ErrorFall
+                    operations: [documents.init, documents.search, documents.getDraft, documents.saveDraft, documents.approve, documents.getPublished]
+                    fields:
+                      projectName: {read: true, write: true}
+                      contractor: {read: true, write: true}
+                      description: {read: true, write: true}
+                      internalComment: {read: false, write: false}
+        '404':
+          description: Rolle nicht gefunden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+components:
+  schemas:
+    Role:
+      type: object
+      required: [roleId, displayName]
+      properties:
+        roleId:
+          type: string
+          enum: [Administrator, Sachbearbeiter, ErrorFall]
+        displayName:
+          type: string
+    FieldPermission:
+      type: object
+      additionalProperties: false
+      required: [read, write]
+      properties:
+        read:
+          type: boolean
+        write:
+          type: boolean
+    DocumentFieldPermissions:
+      type: object
+      additionalProperties: false
+      required: [projectName, contractor, description, internalComment]
+      properties:
+        projectName:
+          $ref: '#/components/schemas/FieldPermission'
+        contractor:
+          $ref: '#/components/schemas/FieldPermission'
+        description:
+          $ref: '#/components/schemas/FieldPermission'
+        internalComment:
+          $ref: '#/components/schemas/FieldPermission'
+    RolePermissions:
+      type: object
+      required: [roleId, operations, fields]
+      properties:
+        roleId:
+          type: string
+          enum: [Administrator, Sachbearbeiter, ErrorFall]
+        operations:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+              - documents.init
+              - documents.search
+              - documents.getDraft
+              - documents.saveDraft
+              - documents.approve
+              - documents.getPublished
+        fields:
+          $ref: '#/components/schemas/DocumentFieldPermissions'
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string

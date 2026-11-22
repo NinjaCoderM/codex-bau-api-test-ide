@@ -1,0 +1,22 @@
+# Angular und Node.js
+node_modules/
+.angular/cache/
+/frontend/dist/
+/frontend/coverage/
+
+# Java und Kotlin
+target/
+build/
+.gradle/
+
+# Lokale Umgebungsdateien
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Logs und Systemdateien
+*.log
+Thumbs.db
+Desktop.ini
+.DS_Store

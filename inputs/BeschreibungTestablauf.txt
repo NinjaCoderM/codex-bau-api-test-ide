@@ -1,0 +1,16 @@
+Testablauf
+Schritt	Sachbearbeiter	ErrorFall
+POST /documents/init	Kommentar ""	Kommentar intern null
+PUT /documents/{id}/draft	Änderungen vorspeichern	Änderungen vorspeichern
+POST /documents/{id}/approve	Freigabe erfolgreich	Freigabe erfolgreich
+GET /documents/{id} als Administrator	HTTP 200	HTTP 500
+
+Beim Fehlerfall liefert die API absichtlich einen DOCUMENT_RENDER_ERROR mit exceptionType: NullPointerException.
+
+Die Berechtigungen sind über GET /roles/{roleId}/permissions abfragbar. Zum Testen der Rolle verwendet die Document API vorerst den Header X-Role.
+
+Wichtige Festlegung: Bei der Initialisierung wird internalComment abhängig vom Schreibrecht vorbelegt. Bei späteren Änderungen bleibt der bisherige Wert erhalten, sofern er nicht ausdrücklich und berechtigt verändert wird.
+
+Die YAML-Dateien beschreiben den API-Vertrag einschließlich der gewünschten Fehlerreaktion. Eine ausführbare Serverimplementierung ist noch nicht enthalten.
+
+Damit hast du eine Grundlage für deinen späteren OpenAPI-gesteuerten Workflow-Test mit Rollenwechsel, Zwischenspeicherung, Freigabe und Fehlerprüfung.

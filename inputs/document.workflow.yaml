@@ -1,0 +1,103 @@
+projectId: document
+displayName: Baudokumente
+services:
+  document:
+    openapi: document-api.yaml
+  schema-permission:
+    openapi: document-shema-permission-api.yaml
+
+# Dateipfade sind relativ zu dieser Workflow-Datei. Ein Schritt mit einem fehlgeschlagenen
+# Status oder einer fehlgeschlagenen Prüfung stoppt die restlichen Schritte der Aktion.
+operations:
+  init:
+    parameters:
+      remVar:
+        outputVariable: true
+    exportVariable: output.documentId
+    assertResponse: document
+    steps:
+      - id: document
+        service: document
+        operationId: initDocument
+        status: 201
+        inputs:
+          header.X-Role: dsl.role
+          body.projectName: dsl.projectName
+          body.contractor: dsl.contractor
+        outputs:
+          documentId:
+            json: documentId
+
+  saveDraft:
+    assertResponse: draft
+    steps:
+      - id: permissions
+        service: schema-permission
+        operationId: getRolePermissions
+        status: 200
+        inputs:
+          path.roleId: dsl.role
+        checks:
+          - type: operationAllowed
+            property: operations
+            contains: documents.saveDraft
+          - type: requestFieldsAllowed
+            request: draft
+            property: fields
+            permission: write
+      - id: draft
+        service: document
+        operationId: saveDraft
+        status: 200
+        inputs:
+          path.documentId: dsl.documentId
+          header.X-Role: dsl.role
+        body:
+          # Die IDE schlägt mit write: true freigegebene Felder vor, die in beiden
+          # Schemas vorkommen. Für die Ausführung entsteht der Body aus explizit
+          # gesetzten DSL-Werten. Unerlaubte Werte lösen die Prüfung oben aus.
+          fromDslFields:
+            response: permissions
+            property: fields
+            permission: write
+
+  approve:
+    assertResponse: approval
+    steps:
+      - id: approval
+        service: document
+        operationId: approveDocument
+        status: 200
+        inputs:
+          path.documentId: dsl.documentId
+          header.X-Role: dsl.role
+
+  read:
+    assertResponse: document
+    steps:
+      - id: permissions
+        service: schema-permission
+        operationId: getRolePermissions
+        status: 200
+        inputs:
+          path.roleId: dsl.role
+        checks:
+          - type: operationAllowed
+            property: operations
+            contains: documents.getPublished
+      - id: document
+        service: document
+        operationId: getPublishedDocument
+        status: 200
+        # Ein dokumentierter Status aus „expect status=…“ ersetzt hier den Standard.
+        statusFromAssertion: true
+        inputs:
+          path.documentId: dsl.documentId
+          header.X-Role: dsl.role
+        checks:
+          - type: responseFieldsAllowed
+            permissionsResponse: permissions
+            property: fields
+            permission: read
+            # Geschützte Felder ohne Leserecht müssen in der Originalantwort fehlen.
+            status: 200
