@@ -272,7 +272,7 @@ Antwortprüfungen unterscheiden fehlende JSON-Felder, `null` und leere Strings. 
 
 ### Workflow und Projektauswahl
 
-Die Workflow-Konfiguration unterstützt Aktionen mit einem oder mehreren HTTP-Aufrufen, benannte Varianten, konstante Werte und Eingaben aus der DSL. Sie kann Werte aus JSON-Antworten oder HTTP-Headern extrahieren und an spätere Pfad-, Query-, Header- und Body-Parameter binden. Der Workflow benennt die für DSL-Assertions maßgebliche Antwort. Beim Start werden die Referenzen auf Operationen und Parameter geprüft, Eingabestreams geschlossen und die Registries pro Projekt als schreibgeschützte Daten bereitgestellt.
+Die Workflow-Konfiguration unterstützt Aktionen mit einem oder mehreren HTTP-Aufrufen, benannte Varianten, konstante Werte und Eingaben aus der DSL. Sie kann Werte aus JSON-Antworten oder HTTP-Headern extrahieren und an spätere Pfad-, Query-, Header- und Body-Parameter binden. Der Workflow benennt die für DSL-Assertions maßgebliche Antwort. Benannte Varianten stehen als Map `variants` unter einer Aktion. Jede Variante kann Eigenschaften der Aktion überschreiben, etwa ihre gesamte Schrittliste. Die IDE und die DSL verwenden den Namen `<aktion>-<variante>`. Beim Start werden die Referenzen auf Operationen und Parameter geprüft, Eingabestreams geschlossen und die Registries pro Projekt als schreibgeschützte Daten bereitgestellt.
 
 ![Berechtigungsprüfung beim Vorspeichern und Lesen. Die Engine fragt die Schema and Permission API ab und ruft bei ausreichenden Rechten die Document API auf.](docs/berechtigungspruefung.svg)
 

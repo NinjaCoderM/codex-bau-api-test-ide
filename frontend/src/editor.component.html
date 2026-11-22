@@ -1,0 +1,52 @@
+<header>
+  <h1>BAU Test-IDE</h1>
+  <div class="controls">
+    <label for="project">Projekt</label>
+    <select id="project" [value]="active()?.projectId ?? ''" (change)="selectProject($any($event.target).value)">
+      @for (project of available(); track project.projectId) {
+        <option [value]="project.projectId">{{ project.displayName }}</option>
+      }
+    </select>
+    <button class="run" type="button" (click)="run()" [disabled]="!canRun()">{{ busy() ? 'Läuft …' : 'Run' }}</button>
+  </div>
+</header>
+<main>
+  @if (message()) { <p class="notice" role="alert">{{ message() }}</p> }
+  <nav class="tabs" aria-label="Editor-Tabs">
+    @for (tab of tabs(); track tab.id) {
+      <button type="button" [attr.aria-current]="active() === tab" (click)="selectTab(tab)">{{ tab.id === 1 ? 'Beispieltests' : 'Test ' + tab.id }}</button>
+    }
+    <button type="button" (click)="addTab()" [disabled]="!active()">Neuer Tab</button>
+  </nav>
+  <div class="workspace">
+    <section class="panel" aria-label="DSL-Editor">
+      <div class="panel-head"><h2>DSL-Editor</h2>@if (checking()) { <small>Prüfe …</small> }</div>
+      <div class="editor" #editorHost></div>
+      @if (errors().length) {
+        <ul class="errors" aria-label="DSL-Fehler">
+          @for (error of errors(); track $index) {
+            <li><button type="button" (click)="pointTo(error)">Zeile {{ error.range.startLineNumber }}, Spalte {{ error.range.startColumn }} · {{ error.message }}</button></li>
+          }
+        </ul>
+      }
+    </section>
+    <section class="panel" aria-label="Testergebnis" aria-live="polite">
+      <div class="panel-head">
+        <h2>Testergebnis</h2>
+        @if (result(); as run) { <span class="status" [attr.data-status]="run.status">{{ run.status }} · {{ run.durationMs }} ms</span> }
+      </div>
+      @if (result(); as run) {
+        <div class="list">
+          @for (test of run.tests; track $index) {
+            <details class="test" open>
+              <summary>{{ test.name }} @if (test.testRailID) { <small>{{ test.testRailID }}</small> }
+                <span class="status" [attr.data-status]="test.status">{{ test.status }}</span>
+              </summary>
+              @for (action of test.actions; track $index) { <bau-action-result [value]="action" /> }
+            </details>
+          }
+        </div>
+      } @else { <p class="empty">Noch kein Testlauf.</p> }
+    </section>
+  </div>
+</main>

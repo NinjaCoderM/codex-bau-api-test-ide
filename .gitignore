@@ -1,6 +1,6 @@
 # Angular und Node.js
 node_modules/
-.angular/cache/
+.angular/
 /frontend/dist/
 /frontend/coverage/
 
@@ -20,3 +20,6 @@ build/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Lokale Testdienste
+/.runtime/
