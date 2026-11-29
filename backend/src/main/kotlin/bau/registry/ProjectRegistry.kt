@@ -1,5 +1,13 @@
-package bau
+package bau.registry
 
+import bau.fieldsMap
+import bau.identifier
+import bau.json
+import bau.openapi.OpenApiOperationExtractor
+import bau.openapi.Operation
+import bau.openapi.Parameter
+import bau.readYaml
+import bau.string
 import com.fasterxml.jackson.databind.JsonNode
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Profile
@@ -7,12 +15,6 @@ import org.springframework.stereotype.Component
 import java.nio.file.Files
 import java.nio.file.Path
 
-internal data class Parameter(val schema: JsonNode, val required: Boolean)
-internal data class Operation(
-    val method: String, val path: String, val base: String,
-    val parameters: Map<String, Parameter>, val bodySchema: JsonNode, val bodyRequired: Boolean,
-    val statuses: Set<String>, val responseSchemas: Map<String, JsonNode>
-)
 internal data class Step(val id: String, val service: String, val operationId: String, val operation: Operation, val config: JsonNode) {
     val inputs = config.path("inputs").fieldsMap().mapValues { it.value.asText() }
     val status = config.path("status").asInt()
@@ -50,7 +52,8 @@ internal data class Project(val projectId: String, val displayName: String, val 
 
 @Profile("engine")
 @Component
-class Registry(@Value("\${bau.inputs:inputs}") inputDir: String) {
+class ProjectRegistry(@Value("\${bau.inputs:inputs}") inputDir: String) {
+    private val operationExtractor = OpenApiOperationExtractor()
     internal val projects: Map<String, Project> = load(Path.of(inputDir).toAbsolutePath().normalize())
 
     private fun load(dir: Path): Map<String, Project> {
@@ -75,7 +78,7 @@ class Registry(@Value("\${bau.inputs:inputs}") inputDir: String) {
             val path = file.parent.resolve(name).normalize()
             require(path != file.parent && path.startsWith(file.parent) && path.fileName.toString().startsWith("$id-") &&
                 name.endsWith("-api.yaml")) { "Ungültige OpenAPI-Datei: $name" }
-            operations(readYaml(path), service.path("baseUrl").takeIf { it.isTextual }?.asText())
+            operationExtractor.extract(readYaml(path), service.path("baseUrl").takeIf { it.isTextual }?.asText())
         }
         val definitions = config.path("operations").fieldsMap()
         require(services.isNotEmpty() && definitions.isNotEmpty()) { "Dienste und Aktionen werden benötigt." }
@@ -120,53 +123,5 @@ class Registry(@Value("\${bau.inputs:inputs}") inputDir: String) {
             Action(steps, action)
         }
         return Project(id, config.string("displayName").ifBlank { id }, actions)
-    }
-
-    private fun operations(api: JsonNode, baseOverride: String?): Map<String, Operation> {
-        require(api.string("openapi").startsWith("3.1.")) { "OpenAPI 3.1 erwartet." }
-        val methods = setOf("get", "post", "put", "patch", "delete", "head", "options", "trace")
-        val result = linkedMapOf<String, Operation>()
-        for ((path, item) in api.path("paths").fieldsMap()) {
-            for ((method, raw) in item.fieldsMap().filterKeys { it in methods }) {
-                val id = raw.string("operationId")
-                if (id.isBlank()) continue
-                val parameters = linkedMapOf<String, Parameter>()
-                for (parameter in (item.path("parameters").toList() + raw.path("parameters").toList())) {
-                    val resolved = dereference(parameter, api)
-                    parameters["${resolved.string("in")}.${resolved.string("name")}"] =
-                        Parameter(resolved.path("schema"), resolved.path("required").asBoolean())
-                }
-                val request = dereference(raw.path("requestBody"), api)
-                val body = request.at("/content/application~1json/schema")
-                val required = body.path("required").map { it.asText() }.toSet()
-                for ((name, schema) in body.path("properties").fieldsMap()) {
-                    parameters["body.$name"] = Parameter(schema, name in required)
-                }
-                val responses = raw.path("responses").fieldsMap().mapValues { (_, response) ->
-                    dereference(response, api).at("/content/application~1json/schema")
-                }
-                val base = baseOverride ?: sequenceOf(raw, item, api).map { it.path("servers").path(0).string("url") }
-                    .firstOrNull { it.isNotBlank() } ?: error("Server-URL für $id fehlt.")
-                require(result.putIfAbsent(id, Operation(method.uppercase(), path, base.trimEnd('/'), parameters,
-                    body, request.path("required").asBoolean(), responses.keys, responses)) == null) { "Doppelte operationId: $id" }
-            }
-        }
-        return result
-    }
-
-    private fun dereference(node: JsonNode, root: JsonNode, seen: Set<String> = emptySet()): JsonNode {
-        val reference = node.string("\$ref")
-        if (reference.isNotEmpty()) {
-            require(reference.startsWith("#/")) { "Nur lokale Referenzen werden unterstützt: $reference" }
-            require(reference !in seen) { "Zyklische Referenz: $reference" }
-            val next = root.at(reference.drop(1))
-            require(!next.isMissingNode) { "Unbekannte Referenz: $reference" }
-            return dereference(next, root, seen + reference)
-        }
-        if (node.isObject) return json.createObjectNode().apply {
-            node.fieldsMap().forEach { (name, value) -> set<JsonNode>(name, dereference(value, root, seen)) }
-        }
-        if (node.isArray) return json.createArrayNode().apply { node.forEach { add(dereference(it, root, seen)) } }
-        return node
     }
 }

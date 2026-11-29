@@ -1,5 +1,9 @@
 package bau
 
+import bau.registry.Action
+import bau.registry.Project
+import bau.registry.ProjectRegistry
+import bau.registry.Step
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.node.ObjectNode
 import org.springframework.context.annotation.Profile
@@ -23,7 +27,7 @@ private fun property(node: JsonNode?, path: String): JsonNode? =
 @Profile("engine")
 @RestController
 @RequestMapping("/api")
-class EngineController(private val registry: Registry) {
+class EngineController(private val registry: ProjectRegistry) {
     @GetMapping("/projects")
     fun projects() = mapOf("projects" to registry.projects.values.map {
         mapOf("projectId" to it.projectId, "displayName" to it.displayName)
@@ -43,11 +47,11 @@ class EngineController(private val registry: Registry) {
     fun run(@RequestBody input: JsonNode): Map<String, Any> {
         val start = System.nanoTime()
         val project = project(input)
-        val parsed = validate(project, input.string("text"))
-        if (parsed.errors.isNotEmpty()) return mapOf(
-            "status" to "INVALID", "dslErrors" to parsed.errors, "tests" to emptyList<Any>(), "durationMs" to elapsed(start)
+        val (testMap, dslError) = validate(project, input.string("text"))
+        if (dslError.isNotEmpty()) return mapOf(
+            "status" to "INVALID", "dslErrors" to dslError, "tests" to emptyList<Any>(), "durationMs" to elapsed(start)
         )
-        val tests = parsed.tests.map { test ->
+        val tests = testMap.map { test ->
             val actions = runBlock(project, test.actions, emptyMap())
             buildMap<String, Any> {
                 put("name", test.name)

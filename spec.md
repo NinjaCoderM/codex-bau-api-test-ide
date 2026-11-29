@@ -89,7 +89,7 @@ Für die Projektauswahl erhält `GET /api/projects` einen eigenen typisierten GE
 
 - DSL Parser und Interpreter
 
-- Operation Registry
+- `ProjectRegistry` für Projekte und Workflows sowie `OpenApiOperationExtractor` für OpenAPI-Operationen
 
 - Mock-API mit In-Memory-Datenhaltung
 
@@ -115,7 +115,7 @@ Bei jeder Neuerstellung der PowerShell-Skripte gelten folgende Vorgaben.
 - [Schema and Permission API](inputs/document-shema-permission-api.yaml) liefert Rollen und Feldberechtigungen. Ihr lokaler Mock lauscht auf Port 8081.
 - [Testablauf](inputs/BeschreibungTestablauf.txt) beschreibt die zwei auszuführenden Szenarien.
 
-Das Backend lädt die OpenAPI-3.1-Beschreibungen und die projektspezifische [Workflow-Datei](inputs/document.workflow.yaml) beim Start. Die Workflow-Datei verbindet `projectId` und Anzeigename mit den Diensten und deren relativ referenzierten OpenAPI-Dateien. Sie ordnet DSL-Aktionen den HTTP-Operationen zu. Jeder Aufruf referenziert den konfigurierten Dienst und dessen `operationId`. Der Workflow legt die Schrittfolge, Eingabebindungen, Ausgaben und die Bezugsantwort für Assertions fest. Methoden, Pfade, Parameter, JSON-Schemas, lokale Zieladressen und Beispiele stammen aus den OpenAPI-Dateien. Die Registry löst lokale `$ref`-Verweise auf und stellt die abgeleiteten Operationsbeschreibungen gemeinsam für Vorschläge, Validierung und Ausführung bereit.
+Das Backend lädt die OpenAPI-3.1-Beschreibungen und die projektspezifische [Workflow-Datei](inputs/document.workflow.yaml) beim Start. Die Workflow-Datei verbindet `projectId` und Anzeigename mit den Diensten und deren relativ referenzierten OpenAPI-Dateien. Sie ordnet DSL-Aktionen den HTTP-Operationen zu. Jeder Aufruf referenziert den konfigurierten Dienst und dessen `operationId`. Der Workflow legt die Schrittfolge, Eingabebindungen, Ausgaben und die Bezugsantwort für Assertions fest. Methoden, Pfade, Parameter, JSON-Schemas, lokale Zieladressen und Beispiele stammen aus den OpenAPI-Dateien. Der `OpenApiOperationExtractor` löst lokale `$ref`-Verweise auf. Die `ProjectRegistry` verknüpft die extrahierten Operationsbeschreibungen mit den Workflow-Schritten und stellt die Projekte gemeinsam für Vorschläge, Validierung und Ausführung bereit.
 
 `GET /api/projects` liefert `projectId` und Anzeigename der verfügbaren Testprojekte. `POST /api/complete`, `POST /api/analyze` und `POST /api/run` erwarten `projectId`; fehlende oder unbekannte Kennungen ergeben einen Request-Fehler. Die Schema and Permission API ist ein Dienst des Projekts `document`. Bei einem Projektwechsel behält der Editor den DSL-Text, validiert ihn erneut und verwirft verspätete Antworten für das vorherige Projekt.
 
@@ -272,7 +272,12 @@ Antwortprüfungen unterscheiden fehlende JSON-Felder, `null` und leere Strings. 
 
 ### Workflow und Projektauswahl
 
-Die Workflow-Konfiguration unterstützt Aktionen mit einem oder mehreren HTTP-Aufrufen, benannte Varianten, konstante Werte und Eingaben aus der DSL. Sie kann Werte aus JSON-Antworten oder HTTP-Headern extrahieren und an spätere Pfad-, Query-, Header- und Body-Parameter binden. Der Workflow benennt die für DSL-Assertions maßgebliche Antwort. Benannte Varianten stehen als Map `variants` unter einer Aktion. Jede Variante kann Eigenschaften der Aktion überschreiben, etwa ihre gesamte Schrittliste. Die IDE und die DSL verwenden den Namen `<aktion>-<variante>`. Beim Start werden die Referenzen auf Operationen und Parameter geprüft, Eingabestreams geschlossen und die Registries pro Projekt als schreibgeschützte Daten bereitgestellt.
+Für eine Neuimplementierung liegen `bau.registry` und `bau.openapi` auf derselben Paketebene. Die Abhängigkeit läuft von `bau.registry` zu `bau.openapi`.
+
+- `bau.registry.ProjectRegistry` lädt und validiert Workflows beim Start und stellt eine schreibgeschützte Map mit der `projectId` als Schlüssel bereit. Die Einträge unter `operations` in der Workflow-Datei sind DSL-Aktionen. Jede Aktion besteht aus Schritten, deren HTTP-Operation die Registry anhand von `service` und `operationId` zuordnet.
+- `bau.openapi.OpenApiOperationExtractor` verarbeitet je Aufruf ein eingelesenes OpenAPI-Dokument und optional eine abweichende Basis-URL. Er löst lokale `$ref`-Verweise auf und liefert eine Map mit der `operationId` als Schlüssel. Das Modell `Operation` liegt im selben Paket.
+
+Die Workflow-Konfiguration unterstützt Aktionen mit einem oder mehreren HTTP-Aufrufen, benannte Varianten, konstante Werte und Eingaben aus der DSL. Sie kann Werte aus JSON-Antworten oder HTTP-Headern extrahieren und an spätere Pfad-, Query-, Header- und Body-Parameter binden. Der Workflow benennt die für DSL-Assertions maßgebliche Antwort. Benannte Varianten stehen als Map `variants` unter einer Aktion. Jede Variante kann Eigenschaften der Aktion überschreiben, etwa ihre gesamte Schrittliste. Die IDE und die DSL verwenden den Namen `<aktion>-<variante>`. Beim Start werden die Referenzen auf Operationen und Parameter geprüft und die Eingabestreams geschlossen.
 
 ![Berechtigungsprüfung beim Vorspeichern und Lesen. Die Engine fragt die Schema and Permission API ab und ruft bei ausreichenden Rechten die Document API auf.](docs/berechtigungspruefung.svg)
 
@@ -284,7 +289,7 @@ Der Workflow `document.workflow.yaml` steuert den Zugriff auf beide Dienste:
 
 `assertResponse` verweist auf die ID des Schritts, dessen Antwort die DSL-Assertions prüfen. `statusFromAssertion` erlaubt, dass ein explizites `expect status=…` den Standardstatus dieses Schritts ersetzt, sofern der Status für die Operation dokumentiert ist. Die Prüfung der Leserechte bleibt über ihren eigenen Status auf die erfolgreiche Dokumentantwort beschränkt.
 
-Ein weiteres Testprojekt lässt sich für bereits unterstützte Aufrufe und Bindungen über OpenAPI und eine Workflow-Datei ergänzen. Die Projektauswahl gilt pro Editor-Tab. Beim Wechsel bleiben Text und Bearbeitungsstand erhalten. Editor und Engine verwenden dieselbe Registry des ausgewählten Projekts.
+Ein weiteres Testprojekt lässt sich für bereits unterstützte Aufrufe und Bindungen über OpenAPI und eine Workflow-Datei ergänzen. Die Projektauswahl gilt pro Editor-Tab. Beim Wechsel bleiben Text und Bearbeitungsstand erhalten. Vorschläge, Validierung und Ausführung verwenden dasselbe Projekt aus der `ProjectRegistry`.
 
 ### Editor und Präsentation
 
@@ -295,6 +300,6 @@ Für die Präsentation verwendet die Oberfläche neutrale Bezeichnungen und die 
 ### Abnahme und Implementierungsreihenfolge
 
 1. Document Mock und Schema and Permission Mock gegen die mitgelieferten Verträge implementieren und ihre Rollenregeln über HTTP testen.
-2. Registry und Workflow-Konfiguration ergänzen. DSL-Parser, Scopes, Assertions und HTTP-Ausführung mit Backend-Tests abdecken.
+2. `OpenApiOperationExtractor`, `ProjectRegistry` und Workflow-Konfiguration ergänzen. DSL-Parser, Scopes, Assertions und HTTP-Ausführung mit Backend-Tests abdecken.
 3. Angular und Monaco mit Editor-Komponente, Projektauswahl, Formatierung, Highlighting, Completion und Inline-Diagnosen aufbauen.
 4. Ergebnisbaum, aufklappbare HTTP-Details und Windows-Startskripte ergänzen. Die beiden Beispieltests und den Assertion-Fehler im Browser prüfen.
