@@ -1,33 +1,29 @@
 package bau
 
+import bau.processDsl.Command
+import bau.processDsl.DslAnalyzer
+import bau.processDsl.DslError
+import bau.processDsl.DslParser
+import bau.processDsl.SourceRange
+import bau.processDsl.identifier
+import bau.processDsl.variable
 import bau.registry.Action
 import bau.registry.Project
 import bau.registry.ProjectRegistry
 import bau.registry.Step
 import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.node.ObjectNode
 import org.springframework.context.annotation.Profile
 import org.springframework.web.bind.annotation.*
 
-private data class RequestData(val method: String, val url: String, val headers: Map<String, String>, val body: JsonNode?) {
-    fun send() = exchange(method, url, headers, body)
-    fun log() = buildMap<String, Any> {
-        put("method", method)
-        put("url", url)
-        headers.entries.firstOrNull { it.key.equals("X-Role", true) }?.let { put("role", it.value) }
-        body?.let { put("body", it) }
-    }
-}
-
 private fun elapsed(start: Long) = (System.nanoTime() - start) / 1_000_000
 private fun JsonNode?.display() = this?.toString() ?: "(Feld fehlt)"
-private fun property(node: JsonNode?, path: String): JsonNode? =
-    path.split('.').fold(node) { current, part -> current?.get(part) }
 
 @Profile("engine")
 @RestController
 @RequestMapping("/api")
 class EngineController(private val registry: ProjectRegistry) {
+    private val dslAnalyzer = DslAnalyzer()
+
     @GetMapping("/projects")
     fun projects() = mapOf("projects" to registry.projects.values.map {
         mapOf("projectId" to it.projectId, "displayName" to it.displayName)
@@ -40,14 +36,14 @@ class EngineController(private val registry: ProjectRegistry) {
     @PostMapping("/analyze")
     fun analyze(@RequestBody input: JsonNode): Map<String, Any> {
         val project = project(input)
-        return mapOf("dslErrors" to validate(project, input.string("text")).errors)
+        return mapOf("dslErrors" to dslAnalyzer.dsl2TestCases(project, input.string("text")).errors)
     }
 
     @PostMapping("/run")
     fun run(@RequestBody input: JsonNode): Map<String, Any> {
         val start = System.nanoTime()
         val project = project(input)
-        val (testMap, dslError) = validate(project, input.string("text"))
+        val (testMap, dslError) = dslAnalyzer.dsl2TestCases(project, input.string("text"))
         if (dslError.isNotEmpty()) return mapOf(
             "status" to "INVALID", "dslErrors" to dslError, "tests" to emptyList<Any>(), "durationMs" to elapsed(start)
         )
@@ -62,138 +58,6 @@ class EngineController(private val registry: ProjectRegistry) {
         }
         return mapOf("status" to if (tests.all { it["status"] == "PASSED" }) "PASSED" else "FAILED",
             "dslErrors" to emptyList<DslError>(), "tests" to tests, "durationMs" to elapsed(start))
-    }
-
-    private fun validate(project: Project, text: String): Parsed {
-        val parsed = Parser(text).parse()
-        if (parsed.errors.isNotEmpty()) return parsed
-        val problems = mutableListOf<DslError>()
-        val cache = mutableMapOf<String, JsonNode?>()
-        fun inspect(command: Command, variables: Set<String>) {
-            fun error(code: String, message: String, range: SourceRange = command.line.range()) {
-                problems.add(DslError(code, message, range))
-            }
-            val action = project.actions[command.name]
-            if (action == null) {
-                error("UNKNOWN_ACTION", "Unbekannte Aktion: ${command.name}.")
-                return
-            }
-            val missing = action.parameters.filter { (name, param) -> param.required && name !in command.args }.keys
-            for (name in missing) error("MISSING_PARAMETER", "Parameter $name fehlt.")
-            for ((name, arg) in command.args) {
-                val parameter = action.parameters[name]
-                if (parameter == null) {
-                    error("UNKNOWN_PARAMETER", "Unbekannter Parameter: $name.", arg.range)
-                    continue
-                }
-                val references = if (arg.value.isTextual) variable.findAll(arg.value.asText()).toList() else emptyList()
-                for (ref in references) if (ref.groupValues[1] !in variables) {
-                    error("UNKNOWN_VARIABLE", "Variable ${ref.groupValues[1]} ist hier nicht sichtbar.", arg.range)
-                }
-                if (references.isEmpty()) schemaProblem(arg.value, parameter.schema)?.let { error("PARAMETER_TYPE", "$name: $it", arg.range) }
-                if (name == action.exportParameter && !identifier.matches(arg.value.asText())) {
-                    error("VARIABLE_NAME", "Ein gültiger Variablenname wird benötigt.", arg.range)
-                }
-            }
-            for (step in action.steps) {
-                val provided = step.inputs.filter { (target, source) ->
-                    target.startsWith("body.") && (!source.startsWith("dsl.") || source.removePrefix("dsl.") in command.args)
-                }.keys.map { it.removePrefix("body.") }.toSet() + action.dynamic[step].orEmpty().keys.filter { it in command.args }
-                if (provided.size < step.operation.bodySchema.path("minProperties").asInt()) {
-                    error("EMPTY_BODY", "Mindestens ein Änderungsfeld ist erforderlich.")
-                }
-            }
-            for ((target, fields) in action.dynamic) {
-                val supplied = fields.keys.filter { it in command.args }
-                if (supplied.isEmpty()) continue
-                val permitted = permissions(action, target, command.args, cache) ?: continue
-                if (permitted.isMissingNode) {
-                    error("PERMISSIONS_UNAVAILABLE", "Berechtigungen konnten nicht abgefragt werden.")
-                    continue
-                }
-                val requiredFlag = target.fields.string("permission")
-                for (name in supplied) if (!permitted.path(name).path(requiredFlag).asBoolean()) {
-                    error("FIELD_FORBIDDEN", "Schreibrecht für $name fehlt.", command.args.getValue(name).range)
-                }
-            }
-            val expected = command.assertions["status"]
-            val status = expected?.value?.asInt() ?: action.response.status
-            if (expected != null && (!expected.value.isIntegralNumber || expected.value.asText() !in action.response.operation.statuses)) {
-                error("INVALID_STATUS", "HTTP-Status ist für diese Operation nicht dokumentiert.", expected.range)
-            }
-            val response = action.response.operation.responseSchemas[status.toString()]
-            for ((name, arg) in command.assertions.filterKeys { it != "status" }) {
-                val references = if (arg.value.isTextual) variable.findAll(arg.value.asText()).toList() else emptyList()
-                for (reference in references) if (reference.groupValues[1] !in variables) {
-                    error("UNKNOWN_VARIABLE", "Variable ${reference.groupValues[1]} ist hier nicht sichtbar.", arg.range)
-                }
-                val field = property(response?.path("properties"), name)
-                if (field == null && response?.path("additionalProperties")?.asBoolean(true) == false) {
-                    error("ASSERTION_FIELD", "Unbekanntes Antwortfeld: $name.", arg.range)
-                }
-            }
-            val export = action.exportParameter?.let { command.args[it]?.value?.asText() }
-            command.children.forEach { inspect(it, if (export == null) variables else variables + export) }
-        }
-        for (test in parsed.tests) test.actions.forEach { inspect(it, emptySet()) }
-        return parsed.copy(errors = problems)
-    }
-
-    private fun permissions(action: Action, target: Step, args: Map<String, Argument>, cache: MutableMap<String, JsonNode?>): JsonNode? {
-        val step = action.steps.single { it.id == target.fields.string("response") }
-        if (step.inputs.values.any { source ->
-            source.startsWith("dsl.") && (args[source.removePrefix("dsl.")] == null ||
-                variable.containsMatchIn(args.getValue(source.removePrefix("dsl.")).value.asText()))
-        }) return null
-        val unavailable = com.fasterxml.jackson.databind.node.MissingNode.getInstance()
-        return try {
-            val request = request(step, action, args.mapValues { it.value.value }, emptyMap(), emptyMap())
-            val body = cache.getOrPut(request.url) {
-                request.send().takeIf { it.status == step.status }?.body
-            }
-            property(body, target.fields.string("property"))?.takeIf { it.isObject } ?: unavailable
-        } catch (_: Exception) {
-            unavailable
-        }
-    }
-
-    private fun request(step: Step, action: Action, args: Map<String, JsonNode>, output: Map<String, JsonNode>, scope: Map<String, JsonNode>): RequestData {
-        var path = step.operation.path
-        val query = mutableListOf<String>()
-        val headers = linkedMapOf<String, String>()
-        val body = json.createObjectNode()
-        for ((target, source) in step.inputs) {
-            val key = source.substringAfter('.')
-            val value = when (source.substringBefore('.')) {
-                "dsl" -> args[key]
-                "output" -> output[key]
-                "context" -> scope[key]
-                "literal" -> runCatching { json.readTree(key) }.getOrElse { json.nodeFactory.textNode(key) }
-                else -> null
-            }
-            val parameter = step.operation.parameters.getValue(target)
-            if (value == null) {
-                require(!parameter.required) { "Eingabe für $target fehlt." }
-                continue
-            }
-            require(schemaProblem(value, parameter.schema) == null) { "Ungültiger Wert für $target." }
-            val name = target.substringAfter('.')
-            when (target.substringBefore('.')) {
-                "path" -> path = path.replace("{$name}", encode(value.asText()))
-                "query" -> query.add("${encode(name)}=${encode(value.asText())}")
-                "header" -> headers[name] = value.asText()
-                "body" -> body.set<JsonNode>(name, value)
-            }
-        }
-        for ((name, schema) in action.dynamic[step].orEmpty()) {
-            val value = args[name] ?: continue
-            require(schemaProblem(value, schema) == null) { "Ungültiger Wert für body.$name." }
-            body.set<JsonNode>(name, value)
-        }
-        require(step.operation.bodySchema.path("required").all { body.has(it.asText()) }) { "Pflichtfeld im Request-Body fehlt." }
-        require(body.size() >= step.operation.bodySchema.path("minProperties").asInt()) { "Zu wenige Felder im Request-Body." }
-        val url = step.operation.base + path + if (query.isEmpty()) "" else query.joinToString("&", "?")
-        return RequestData(step.operation.method, url, headers, body.takeUnless { it.isEmpty && !step.operation.bodyRequired })
     }
 
     private fun check(step: Step, action: Action, answers: Map<String, WireResponse>, args: Map<String, JsonNode>): String? {
@@ -253,7 +117,7 @@ class EngineController(private val registry: ProjectRegistry) {
                 var request: RequestData? = null
                 var reply: WireResponse? = null
                 try {
-                    request = request(step, action, args, outputs, scope)
+                    request = buildRequest(step, action, args, outputs, scope)
                     reply = request.send()
                     answers[step.id] = reply
                     val expected = if (step == action.response && step.config.path("statusFromAssertion").asBoolean()) {
@@ -366,7 +230,7 @@ class EngineController(private val registry: ProjectRegistry) {
             commands[command.line.number] = command
             command.children.forEach(::collect)
         }
-        Parser(input.string("text")).parse().tests.forEach { it.actions.forEach(::collect) }
+        DslParser(input.string("text")).parse().tests.forEach { it.actions.forEach(::collect) }
         val ancestors = mutableListOf<Command>()
         for ((index, raw) in lines.take(lineNumber - 1).withIndex()) {
             if (raw.isNotBlank() && !raw.first().isWhitespace()) ancestors.clear()
@@ -412,7 +276,7 @@ class EngineController(private val registry: ProjectRegistry) {
                 val hidden = mutableSetOf<String>()
                 val cache = mutableMapOf<String, JsonNode?>()
                 for ((target, fields) in action.dynamic) {
-                    val props = permissions(action, target, existing, cache)
+                    val props = dslAnalyzer.permissions(action, target, existing, cache)
                     hidden.addAll(fields.keys.filter { props?.path(it)?.path(target.fields.string("permission"))?.asBoolean() != true })
                 }
                 action.parameters.entries.sortedByDescending { it.value.required }.forEach { (name, _) ->

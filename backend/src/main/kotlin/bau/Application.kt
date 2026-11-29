@@ -25,6 +25,8 @@ internal val json = ObjectMapper()
 internal fun readYaml(path: Path): JsonNode = java.nio.file.Files.newInputStream(path).use { yaml.readTree(it) }
 internal fun JsonNode.fieldsMap(): Map<String, JsonNode> = fields().asSequence().associate { it.key to it.value }
 internal fun JsonNode.string(name: String): String = path(name).asText()
+internal fun property(node: JsonNode?, path: String): JsonNode? =
+    path.split('.').fold(node) { current, part -> current?.get(part) }
 internal fun errorBody(code: String, message: String) = mapOf("code" to code, "message" to message)
 
 internal class HttpProblem(val status: Int, val code: String, override val message: String) : RuntimeException(message)

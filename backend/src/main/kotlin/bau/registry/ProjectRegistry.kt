@@ -1,11 +1,11 @@
 package bau.registry
 
 import bau.fieldsMap
-import bau.identifier
 import bau.json
 import bau.openapi.OpenApiOperationExtractor
 import bau.openapi.Operation
 import bau.openapi.Parameter
+import bau.processDsl.identifier
 import bau.readYaml
 import bau.string
 import com.fasterxml.jackson.databind.JsonNode
