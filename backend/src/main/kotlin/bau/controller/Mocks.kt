@@ -1,35 +1,21 @@
-package bau
+package bau.controller
 
+import bau.HttpProblem
+import bau.encode
+import bau.exchange
+import bau.fieldsMap
+import bau.json
+import bau.readYaml
+import bau.string
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.node.ObjectNode
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Profile
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.nio.file.Path
-import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-
-internal data class WireResponse(val status: Int, val body: JsonNode?, val headers: java.net.http.HttpHeaders)
-internal val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build()
-
-internal fun exchange(method: String, url: String, headers: Map<String, String>, body: JsonNode?): WireResponse {
-    val request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(8))
-    headers.forEach(request::header)
-    val publisher = if (body == null) HttpRequest.BodyPublishers.noBody() else {
-        if (headers.keys.none { it.equals("Content-Type", true) }) request.header("Content-Type", "application/json")
-        HttpRequest.BodyPublishers.ofString(body.toString())
-    }
-    val response = http.send(request.method(method, publisher).build(), HttpResponse.BodyHandlers.ofString())
-    val raw = response.body()
-    val result = if (raw.isEmpty()) null else runCatching { json.readTree(raw) }.getOrElse { json.nodeFactory.textNode(raw) }
-    return WireResponse(response.statusCode(), result, response.headers())
-}
 
 @Profile("permission")
 @RestController
@@ -166,6 +152,4 @@ class DocumentMock(@Value("\${bau.permission-url:http://localhost:8081}") privat
         return json.createObjectNode().set<JsonNode>("items", items)
     }
 }
-
-internal fun encode(value: String) = java.net.URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20")
 
