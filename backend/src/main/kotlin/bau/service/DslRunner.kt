@@ -1,9 +1,7 @@
 package bau.service
 
-import bau.RequestData
-import bau.WireResponse
-import bau.buildRequest
 import bau.fieldsMap
+import bau.http.WireResponse
 import bau.json
 import bau.processDsl.Command
 import bau.processDsl.DslAnalyzer
@@ -14,6 +12,8 @@ import bau.registry.Action
 import bau.registry.Project
 import bau.registry.Step
 import bau.string
+import bau.workflow.RequestData
+import bau.workflow.buildRequest
 import com.fasterxml.jackson.databind.JsonNode
 
 private fun elapsed(start: Long) = (System.nanoTime() - start) / 1_000_000

@@ -1,5 +1,6 @@
-package bau
+package bau.http
 
+import bau.json
 import com.fasterxml.jackson.databind.JsonNode
 import java.net.URI
 import java.net.http.HttpClient

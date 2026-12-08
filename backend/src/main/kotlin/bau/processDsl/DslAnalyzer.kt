@@ -1,12 +1,12 @@
 package bau.processDsl
 
-import bau.buildRequest
 import bau.openapi.schemaProblem
 import bau.property
 import bau.registry.Action
 import bau.registry.Project
 import bau.registry.Step
 import bau.string
+import bau.workflow.buildRequest
 import com.fasterxml.jackson.databind.JsonNode
 
 internal class DslAnalyzer {
