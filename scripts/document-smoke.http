@@ -1,0 +1,221 @@
+# Direkte HTTP-Variante der beiden Baudokument-Szenarien aus spec.md.
+# Zuerst scripts/start.ps1 starten, dann „Run All Requests in File“ ausführen.
+@documents = http://127.0.0.1:8080
+@permissions = http://127.0.0.1:8081
+
+### Verfügbare Rollen
+GET {{permissions}}/roles
+
+> {%
+    client.test("Die drei Testrollen sind verfügbar", function () {
+        client.assert(response.status === 200, "HTTP 200 erwartet.");
+        const roles = response.body.roles.map(role => role.roleId);
+        client.assert(roles.length === 3 && ["Administrator", "Sachbearbeiter", "ErrorFall"].every(role => roles.includes(role)),
+            "Die erwarteten Testrollen fehlen.");
+    });
+%}
+
+### Unbekannte Rolle
+GET {{permissions}}/roles/Unbekannt/permissions
+
+> {%
+    client.test("Unbekannte Rolle ergibt HTTP 404", function () {
+        client.assert(response.status === 404, "HTTP 404 erwartet.");
+        client.assert(response.body.code === "ROLE_NOT_FOUND", "ROLE_NOT_FOUND erwartet.");
+    });
+%}
+
+### Normalfall – Dokument als Sachbearbeiter anlegen
+< {%
+    client.global.clear("bauFreigabeId");
+%}
+POST {{documents}}/documents/init
+X-Role: Sachbearbeiter
+Content-Type: application/json
+
+{
+    "projectName": "Baustelle Nord",
+    "contractor": "Muster Bau GmbH"
+}
+
+> {%
+    const documentId = response.body.documentId;
+    const validId = typeof documentId === "string" && documentId.length > 0;
+    if (response.status === 201 && validId) {
+        client.global.set("bauFreigabeId", documentId);
+    }
+    client.test("Entwurf angelegt und Dokument-ID übernommen", function () {
+        client.assert(response.status === 201, "HTTP 201 erwartet.");
+        client.assert(validId, "documentId fehlt in der Antwort.");
+        client.assert(response.body.status === "DRAFT", "DRAFT erwartet.");
+    });
+%}
+
+### Normalfall – Schreibrechte des Sachbearbeiters prüfen
+GET {{permissions}}/roles/Sachbearbeiter/permissions
+
+> {%
+    client.test("Sachbearbeiter darf den Entwurf ändern", function () {
+        client.assert(response.status === 200, "HTTP 200 erwartet.");
+        client.assert(response.body.operations.includes("documents.saveDraft"), "Operationsrecht fehlt.");
+        client.assert(response.body.fields.description.write === true, "Schreibrecht für description fehlt.");
+    });
+%}
+
+### Normalfall – Entwurf mit der übernommenen ID speichern
+PUT {{documents}}/documents/{{bauFreigabeId}}/draft
+X-Role: Sachbearbeiter
+Content-Type: application/json
+
+{
+    "description": "Rohbau abgeschlossen"
+}
+
+> {%
+    client.test("Der richtige Entwurf wurde gespeichert", function () {
+        client.assert(response.status === 200, "HTTP 200 erwartet.");
+        client.assert(response.body.documentId === client.global.get("bauFreigabeId"), "Falsche Dokument-ID.");
+        client.assert(response.body.description === "Rohbau abgeschlossen", "Beschreibung stimmt nicht überein.");
+    });
+%}
+
+### Normalfall – Dokument freigeben
+POST {{documents}}/documents/{{bauFreigabeId}}/approve
+X-Role: Sachbearbeiter
+
+> {%
+    client.test("Das Dokument ist freigegeben", function () {
+        client.assert(response.status === 200, "HTTP 200 erwartet.");
+        client.assert(response.body.status === "APPROVED", "APPROVED erwartet.");
+    });
+%}
+
+### Leserechte des Administrators für beide Szenarien prüfen
+GET {{permissions}}/roles/Administrator/permissions
+
+> {%
+    client.test("Administrator darf das freigegebene Dokument samt internem Kommentar lesen", function () {
+        client.assert(response.status === 200, "HTTP 200 erwartet.");
+        client.assert(response.body.operations.includes("documents.getPublished"), "Leserecht für die Operation fehlt.");
+        client.assert(response.body.fields.internalComment.read === true, "Leserecht für internalComment fehlt.");
+    });
+%}
+
+### Normalfall – Freigegebenes Dokument als Administrator lesen
+GET {{documents}}/documents/{{bauFreigabeId}}
+X-Role: Administrator
+
+> {%
+    client.test("Freigegebenes Dokument enthält die gespeicherten Werte", function () {
+        client.assert(response.status === 200, "HTTP 200 erwartet.");
+        client.assert(response.body.documentId === client.global.get("bauFreigabeId"), "Falsche Dokument-ID.");
+        client.assert(response.body.description === "Rohbau abgeschlossen", "Beschreibung stimmt nicht überein.");
+        client.assert(response.body.internalComment === "", "Ein leerer interner Kommentar wird erwartet.");
+    });
+%}
+
+### Fehlerfall – Separates Dokument als ErrorFall anlegen
+< {%
+    client.global.clear("bauRenderfehlerId");
+%}
+POST {{documents}}/documents/init
+X-Role: ErrorFall
+Content-Type: application/json
+
+{
+    "projectName": "Baustelle Nord",
+    "contractor": "Muster Bau GmbH"
+}
+
+> {%
+    const documentId = response.body.documentId;
+    const validId = typeof documentId === "string" && documentId.length > 0;
+    if (response.status === 201 && validId) {
+        client.global.set("bauRenderfehlerId", documentId);
+    }
+    client.test("Neuer Entwurf mit eigener ID und ohne sichtbaren internen Kommentar", function () {
+        client.assert(response.status === 201, "HTTP 201 erwartet.");
+        client.assert(validId, "documentId fehlt in der Antwort.");
+        client.assert(documentId !== client.global.get("bauFreigabeId"), "Die Szenarien müssen getrennte Dokumente verwenden.");
+        client.assert(!Object.prototype.hasOwnProperty.call(response.body, "internalComment"), "internalComment darf für ErrorFall nicht sichtbar sein.");
+    });
+%}
+
+### Fehlerfall – Gespeicherten Anfangswert als Administrator lesen
+GET {{documents}}/documents/{{bauRenderfehlerId}}/draft
+X-Role: Administrator
+
+> {%
+    client.test("Der interne Kommentar ist als null gespeichert", function () {
+        client.assert(response.status === 200, "HTTP 200 erwartet.");
+        client.assert(response.body.internalComment === null, "internalComment muss null sein.");
+    });
+%}
+
+### Fehlerfall – Schreibrechte der Rolle ErrorFall prüfen
+GET {{permissions}}/roles/ErrorFall/permissions
+
+> {%
+    client.test("ErrorFall darf die Beschreibung ändern und hat kein Schreibrecht auf den internen Kommentar", function () {
+        client.assert(response.status === 200, "HTTP 200 erwartet.");
+        client.assert(response.body.operations.includes("documents.saveDraft"), "Operationsrecht fehlt.");
+        client.assert(response.body.fields.description.write === true, "Schreibrecht für description fehlt.");
+        client.assert(response.body.fields.internalComment.write === false, "internalComment darf nicht beschreibbar sein.");
+    });
+%}
+
+### Fehlerfall – Unerlaubten Schreibzugriff prüfen
+PUT {{documents}}/documents/{{bauRenderfehlerId}}/draft
+X-Role: ErrorFall
+Content-Type: application/json
+
+{
+    "internalComment": "Sperrtest"
+}
+
+> {%
+    client.test("Der unerlaubte Schreibzugriff ergibt HTTP 403", function () {
+        client.assert(response.status === 403, "HTTP 403 erwartet.");
+        client.assert(response.body.code === "FORBIDDEN", "FORBIDDEN erwartet.");
+    });
+%}
+
+### Fehlerfall – Erlaubte Änderung als ErrorFall speichern
+PUT {{documents}}/documents/{{bauRenderfehlerId}}/draft
+X-Role: ErrorFall
+Content-Type: application/json
+
+{
+    "description": "Rohbau abgeschlossen"
+}
+
+> {%
+    client.test("Die erlaubte Änderung wurde gespeichert", function () {
+        client.assert(response.status === 200, "HTTP 200 erwartet.");
+        client.assert(response.body.documentId === client.global.get("bauRenderfehlerId"), "Falsche Dokument-ID.");
+        client.assert(response.body.description === "Rohbau abgeschlossen", "Beschreibung stimmt nicht überein.");
+    });
+%}
+
+### Fehlerfall – Dokument freigeben
+POST {{documents}}/documents/{{bauRenderfehlerId}}/approve
+X-Role: ErrorFall
+
+> {%
+    client.test("Auch das Fehlerfall-Dokument kann freigegeben werden", function () {
+        client.assert(response.status === 200, "HTTP 200 erwartet.");
+        client.assert(response.body.status === "APPROVED", "APPROVED erwartet.");
+    });
+%}
+
+### Fehlerfall – Erwarteten Renderfehler als Administrator prüfen
+GET {{documents}}/documents/{{bauRenderfehlerId}}
+X-Role: Administrator
+
+> {%
+    client.test("Der erwartete Renderfehler ergibt HTTP 500", function () {
+        client.assert(response.status === 500, "HTTP 500 erwartet.");
+        client.assert(response.body.code === "DOCUMENT_RENDER_ERROR", "DOCUMENT_RENDER_ERROR erwartet.");
+        client.assert(response.body.exceptionType === "NullPointerException", "NullPointerException erwartet.");
+    });
+%}
