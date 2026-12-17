@@ -1,0 +1,3 @@
+[mcp_servers.playwright]
+command = "npx.cmd"
+args = ["--yes", "@playwright/mcp@0.0.87", "--headless", "--isolated"]
