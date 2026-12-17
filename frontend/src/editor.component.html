@@ -12,12 +12,13 @@
 </header>
 <main>
   @if (message()) { <p class="notice" role="alert">{{ message() }}</p> }
-  <nav class="tabs" aria-label="Editor-Tabs">
-    @for (tab of tabs(); track tab.id) {
-      <button type="button" [attr.aria-current]="active() === tab" (click)="selectTab(tab)">{{ tab.id === 1 ? 'Beispieltests' : 'Test ' + tab.id }}</button>
-    }
-    <button type="button" (click)="addTab()" [disabled]="!active()">Neuer Tab</button>
-  </nav>
+  <nav
+    bau-editor-tabs
+    [tabs]="tabs()"
+    [activeTabId]="active()?.id"
+    (tabSelected)="selectTab($event)"
+    (newTabRequested)="addTab()"
+  ></nav>
   <div class="workspace">
     <section class="panel" aria-label="DSL-Editor">
       <div class="panel-head"><h2>DSL-Editor</h2>@if (checking()) { <small>Prüfe …</small> }</div>

@@ -1,0 +1,8 @@
+@for (tab of tabs(); track tab.id) {
+  <button
+    type="button"
+    [attr.aria-current]="activeTabId() === tab.id"
+    (click)="tabSelected.emit(tab.id)"
+  >{{ tab.id === 1 ? 'Beispieltests' : 'Test ' + tab.id }}</button>
+}
+<button type="button" (click)="newTabRequested.emit()" [disabled]="activeTabId() === undefined">Neuer Tab</button>

@@ -1,6 +1,7 @@
 import { AfterViewInit, Component, DestroyRef, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import type * as Monaco from 'monaco-editor';
 import { TestResultComponent } from './ide/results/test-result.component';
+import { EditorTabsComponent } from './ide/tabs/editor-tabs.component';
 import { api, projects, type Completion, type DslError, type Project, type RunResult } from './api';
 import { language, loadMonaco, type MonacoRuntime } from './monaco';
 import { example } from './example';
@@ -9,7 +10,7 @@ type Tab = { id: number; projectId: string; model: Monaco.editor.ITextModel; vie
 
 @Component({
   selector: 'bau-app',
-  imports: [TestResultComponent],
+  imports: [EditorTabsComponent, TestResultComponent],
   templateUrl: './editor.component.html',
 })
 export class EditorComponent implements AfterViewInit {
@@ -100,10 +101,12 @@ export class EditorComponent implements AfterViewInit {
     model.updateOptions({ tabSize: 4, insertSpaces: true });
     const tab = { id, model, projectId: this.active()?.projectId ?? this.available()[0]?.projectId ?? '' };
     this.tabs.update(tabs => [...tabs, tab]);
-    this.selectTab(tab);
+    this.selectTab(id);
   }
 
-  selectTab(tab: Tab): void {
+  selectTab(tabId: number): void {
+    const tab = this.tabs().find(item => item.id === tabId);
+    if (!tab) return;
     const current = this.active();
     this.contextRevision++;
     if (current) current.view = this.editor?.saveViewState();
