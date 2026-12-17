@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
 import { JsonPipe } from '@angular/common';
-import type { ActionResult } from './api';
+import type { ActionResult } from '../../api';
 
 @Component({
   selector: 'bau-action-result',

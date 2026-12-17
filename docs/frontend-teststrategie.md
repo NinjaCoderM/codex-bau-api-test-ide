@@ -16,7 +16,7 @@ tests/
 scripts/            Start, Stopp und die bestehenden HTTP-Prüfungen
 ```
 
-Die Playwright-Suite liegt unter `tests/e2e/`. Für die spätere Aufteilung innerhalb von `frontend/src/ide/` genügen fachliche Ordner. Ich würde zuerst die Ergebnisansicht auslagern und dabei den vorhandenen `ActionResultComponent` weiterverwenden. Tabs und Diagnosen können danach eigene Komponenten werden. Die Monaco-Komponente besitzt die Editor-Instanz und die Textmodelle. Der Arbeitsbereich verwaltet Tab, Projekt, laufende Anfragen und Ergebnisse. [Aktueller EditorComponent](../frontend/src/editor.component.ts) · [Vorhandener ActionResultComponent](../frontend/src/result.component.ts)
+Die Playwright-Suite liegt unter `tests/e2e/`. Die Ergebnisansicht bildet den ersten fachlichen Ordner unter `frontend/src/ide/results/`. `TestResultComponent` erhält das Testergebnis vom Editor und verwendet `ActionResultComponent` für den Ergebnisbaum. Tabs und Diagnosen können danach eigene Komponenten werden. Die geplante Monaco-Komponente besitzt die Editor-Instanz und die Textmodelle. Der geplante Arbeitsbereich verwaltet Tab, Projekt, laufende Anfragen und Ergebnisse. [TestResultComponent](../frontend/src/ide/results/test-result.component.ts) · [ActionResultComponent](../frontend/src/ide/results/action-result.component.ts)
 
 ## Was heute schon vorhanden ist
 
@@ -27,7 +27,7 @@ Die Playwright-Suite liegt unter `tests/e2e/`. Für die spätere Aufteilung inne
 | [`scripts/document-smoke.http`](../scripts/document-smoke.http) | Prüft die beiden Baudokument-Szenarien direkt im IntelliJ HTTP Client, einschließlich Weitergabe der Dokument-ID, HTTP 403 und erwartetem HTTP 500. |
 | `.runtime/browser-test.cjs` | Enthält bereits einen lokalen Playwright-Check für Monaco, die Beispieltests, die HTTP-Details, Diagnosen und Autovervollständigung. `.runtime/` wird von Git ignoriert. |
 
-Die Browserfälle liegen jetzt im Repository unter [`tests/e2e/specs/editor.spec.ts`](../tests/e2e/specs/editor.spec.ts). Sie greifen die Abläufe aus dem lokalen Browsercheck auf und ergänzen Prüfungen für den Tab- und Projektwechsel.
+Die Browserfälle greifen die Abläufe aus dem lokalen Browsercheck auf und ergänzen Prüfungen für den Tab- und Projektwechsel. Die Ergebnisfälle liegen in `results.spec.ts`. [Editor-Tests](../tests/e2e/specs/editor.spec.ts) · [Ergebnistests](../tests/e2e/specs/results.spec.ts)
 
 ## Wie wir das Verhalten vor dem Umbau festhalten
 

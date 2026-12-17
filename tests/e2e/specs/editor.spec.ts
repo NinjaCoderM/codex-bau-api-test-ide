@@ -1,40 +1,11 @@
-import { expect, test, type Page, type Request } from '@playwright/test';
-
-function editorInput(page: Page) {
-  return page.getByRole('region', { name: 'DSL-Editor' }).getByRole('textbox');
-}
-
-async function replaceDsl(page: Page, text: string) {
-  const input = editorInput(page);
-  await input.press('ControlOrMeta+a');
-  await input.evaluate((element, source) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData('text/plain', source);
-    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
-  }, text);
-}
+import { expect, test, type Request } from '@playwright/test';
+import { editorInput, replaceDsl } from '../support/dsl-editor';
 
 function analyzes(request: Request, projectId: string, text?: string) {
   if (new URL(request.url()).pathname !== '/api/analyze') return false;
   const body = request.postDataJSON();
   return body.projectId === projectId && (text === undefined || body.text === text);
 }
-
-test('Beispieltests bestehen und zeigen den erwarteten HTTP-500-Renderfehler', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Run', exact: true }).click();
-
-  const result = page.getByRole('region', { name: 'Testergebnis' });
-  await expect(result.locator('.test > summary').filter({ hasText: 'Freigegebenes Baudokument öffnen' }))
-    .toContainText('PASSED');
-
-  const renderError = result.locator('.test').filter({ hasText: 'Renderfehler nach Freigabe reproduzieren' });
-  await expect(renderError.locator(':scope > summary')).toContainText('PASSED');
-  const readStep = renderError.locator('.step').filter({ hasText: 'getPublishedDocument' });
-  await readStep.locator('summary').click();
-  await expect(readStep.getByText(/HTTP 500/)).toBeVisible();
-  await expect(readStep.getByText(/DOCUMENT_RENDER_ERROR/)).toBeVisible();
-});
 
 test('DSL-Fehler sperrt Run und die Fehlermeldung fokussiert den Editor', async ({ page }) => {
   await page.goto('/');
@@ -49,27 +20,6 @@ test('DSL-Fehler sperrt Run und die Fehlermeldung fokussiert den Editor', async 
   await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeDisabled();
   await denied.click();
   await expect(editorInput(page)).toBeFocused();
-});
-
-test('Abweichender Sollwert zeigt den Fehler und überspringt abhängige Aktionen', async ({ page }) => {
-  await page.goto('/');
-  await replaceDsl(page, [
-    'test "Abbruch nach Sollwertfehler":',
-    '    init role="Sachbearbeiter" projectName="Baustelle Nord" contractor="Muster Bau GmbH" remVar="docId"',
-    '        saveDraft role="Sachbearbeiter" documentId="${docId}" description="Rohbau abgeschlossen"',
-    '            expect description="Falscher Wert"',
-    '        approve role="Sachbearbeiter" documentId="${docId}"',
-    '        read role="Administrator" documentId="${docId}"',
-  ].join('\n'));
-  await page.getByRole('button', { name: 'Run', exact: true }).click();
-
-  const result = page.getByRole('region', { name: 'Testergebnis' });
-  await expect(result.getByText(/erwartet.*Falscher Wert.*erhalten.*Rohbau abgeschlossen/)).toBeVisible();
-  for (const action of ['approve', 'read']) {
-    await expect(result.locator('.action > summary').filter({
-      has: page.getByText(action, { exact: true }),
-    })).toContainText('SKIPPED');
-  }
 });
 
 test('Autovervollständigung ersetzt den eingegebenen Präfix', async ({ page }) => {

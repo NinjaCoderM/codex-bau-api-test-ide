@@ -1,0 +1,21 @@
+@let run = result();
+<div class="panel-head">
+  <h2>Testergebnis</h2>
+  @if (run) {
+    <span class="status" [attr.data-status]="run.status">{{ run.status }} · {{ run.durationMs }} ms</span>
+  }
+</div>
+@if (run) {
+  <div class="list">
+    @for (test of run.tests; track $index) {
+      <details class="test" open>
+        <summary>{{ test.name }} @if (test.testRailID) { <small>{{ test.testRailID }}</small> }
+          <span class="status" [attr.data-status]="test.status">{{ test.status }}</span>
+        </summary>
+        @for (action of test.actions; track $index) { <bau-action-result [value]="action" /> }
+      </details>
+    }
+  </div>
+} @else {
+  <p class="empty">Noch kein Testlauf.</p>
+}

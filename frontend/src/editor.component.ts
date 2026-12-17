@@ -1,6 +1,6 @@
 import { AfterViewInit, Component, DestroyRef, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import type * as Monaco from 'monaco-editor';
-import { ActionResultComponent } from './result.component';
+import { TestResultComponent } from './ide/results/test-result.component';
 import { api, projects, type Completion, type DslError, type Project, type RunResult } from './api';
 import { language, loadMonaco, type MonacoRuntime } from './monaco';
 import { example } from './example';
@@ -9,7 +9,7 @@ type Tab = { id: number; projectId: string; model: Monaco.editor.ITextModel; vie
 
 @Component({
   selector: 'bau-app',
-  imports: [ActionResultComponent],
+  imports: [TestResultComponent],
   templateUrl: './editor.component.html',
 })
 export class EditorComponent implements AfterViewInit {
