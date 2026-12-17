@@ -2,31 +2,38 @@
   <h1>BAU Test-IDE</h1>
   <div class="controls">
     <label for="project">Projekt</label>
-    <select id="project" [value]="active()?.projectId ?? ''" (change)="selectProject($any($event.target).value)">
-      @for (project of available(); track project.projectId) {
+    <select #projectSelect id="project" [value]="workspace.active()?.projectId ?? ''" (change)="workspace.selectProject(projectSelect.value)">
+      @for (project of workspace.available(); track project.projectId) {
         <option [value]="project.projectId">{{ project.displayName }}</option>
       }
     </select>
-    <button class="run" type="button" (click)="run()" [disabled]="!canRun()">{{ busy() ? 'Läuft …' : 'Run' }}</button>
+    <button class="run" type="button" (click)="workspace.run()" [disabled]="!workspace.canRun()">{{ workspace.busy() ? 'Läuft …' : 'Run' }}</button>
   </div>
 </header>
 <main>
-  @if (message()) { <p class="notice" role="alert">{{ message() }}</p> }
+  @if (workspace.message(); as message) { <p class="notice" role="alert">{{ message }}</p> }
   <nav
     bau-editor-tabs
-    [tabs]="tabs()"
-    [activeTabId]="active()?.id"
-    (tabSelected)="selectTab($event)"
-    (newTabRequested)="addTab()"
+    [tabs]="workspace.tabs()"
+    [activeTabId]="workspace.active()?.id"
+    (tabSelected)="workspace.selectTab($event)"
+    (newTabRequested)="workspace.addTab()"
   ></nav>
   <div class="workspace">
     <section class="panel" aria-label="DSL-Editor">
-      <div class="panel-head"><h2>DSL-Editor</h2>@if (checking()) { <small>Prüfe …</small> }</div>
-      <div class="editor" #editorHost></div>
-      @if (errors().length) {
-        <ul bau-diagnostics [errors]="errors()" (rangeSelected)="pointTo($event)"></ul>
+      <div class="panel-head"><h2>DSL-Editor</h2>@if (workspace.checking()) { <small>Prüfe …</small> }</div>
+      <div
+        bau-dsl-editor
+        #dslEditor
+        [document]="workspace.active()"
+        [diagnostics]="workspace.errors()"
+        [complete]="workspace.complete"
+        (textChanged)="workspace.changeText($event.tabId, $event.text)"
+      ></div>
+      @if (workspace.errors().length) {
+        <ul bau-diagnostics [errors]="workspace.errors()" (rangeSelected)="dslEditor.pointTo($event)"></ul>
       }
     </section>
-    <section bau-test-result [result]="result()"></section>
+    <section bau-test-result [result]="workspace.result()"></section>
   </div>
 </main>

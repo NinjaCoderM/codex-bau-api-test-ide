@@ -13,10 +13,14 @@ export function loadMonaco(): Promise<MonacoRuntime> {
   });
 }
 
-export function language(monaco: MonacoRuntime): Monaco.IDisposable[] {
-  monaco.languages.register({ id: 'bau-dsl' });
+export const DSL_LANGUAGE = 'bau-dsl';
+const configured = new WeakSet<MonacoRuntime>();
+
+export function registerLanguage(monaco: MonacoRuntime): void {
+  if (configured.has(monaco)) return;
+  monaco.languages.register({ id: DSL_LANGUAGE });
   // Erkennt Textmuster und färbt sie über die Token-Kategorien des Themes ein.
-  const tokenizer = monaco.languages.setMonarchTokensProvider('bau-dsl', {
+  monaco.languages.setMonarchTokensProvider(DSL_LANGUAGE, {
     tokenizer: {
       root: [
         [/\b(?:test|expect)\b/, 'keyword'],
@@ -49,6 +53,17 @@ export function language(monaco: MonacoRuntime): Monaco.IDisposable[] {
     ],
     colors: { 'editor.background': '#fcfdff', 'editor.lineHighlightBackground': '#eef3fa' },
   });
-  return [tokenizer];
+  monaco.languages.registerDocumentFormattingEditProvider(DSL_LANGUAGE, {
+    provideDocumentFormattingEdits(model) {
+      const before = model.getValue();
+      const formatted = model.getLinesContent().map(line => line.replace(/^[ \t]+/, indent => {
+        let columns = 0;
+        for (const character of indent) columns += character === '\t' ? 4 - columns % 4 : 1;
+        return ' '.repeat(columns);
+      }).trimEnd()).join(model.getEOL());
+      return before === formatted ? [] : [{ range: model.getFullModelRange(), text: formatted }];
+    },
+  });
+  configured.add(monaco);
 }
 

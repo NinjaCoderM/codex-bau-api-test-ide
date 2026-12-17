@@ -1,7 +1,12 @@
-import type { IRange } from 'monaco-editor';
-
 export type Project = { projectId: string; displayName: string };
-export type DslError = { code: string; message: string; range: IRange };
+export type SourcePosition = { lineNumber: number; column: number };
+export type SourceRange = {
+  startLineNumber: number;
+  startColumn: number;
+  endLineNumber: number;
+  endColumn: number;
+};
+export type DslError = { code: string; message: string; range: SourceRange };
 export type ResultStatus = 'PASSED' | 'FAILED' | 'SKIPPED';
 export type StepResult = {
   id: string;
@@ -30,7 +35,7 @@ export type Completion = {
   label: string;
   kind: 'action' | 'parameter' | 'value' | 'variable' | 'keyword';
   insertText: string;
-  range: IRange;
+  range: SourceRange;
 };
 
 async function read<T>(response: Response): Promise<T> {
