@@ -18,7 +18,7 @@ scripts/            Start, Stopp und die bestehenden HTTP-Prüfungen
 
 Die Playwright-Suite liegt unter `tests/e2e/`. `TestResultComponent` rendert das Testergebnis mit `ActionResultComponent`. `EditorTabsComponent` und `DiagnosticsComponent` melden die Tabauswahl und die gewählte Fundstelle. [TestResultComponent](../frontend/src/ide/results/test-result.component.ts) · [EditorTabsComponent](../frontend/src/ide/tabs/editor-tabs.component.ts) · [DiagnosticsComponent](../frontend/src/ide/diagnostics/diagnostics.component.ts)
 
-`DslEditorComponent` besitzt die Monaco-Instanz und je Tab ein Textmodell mit Cursor- und Scrollposition. `Workspace` verwaltet die Tabs, den DSL-Text für die HTTP-Anfragen, die Projektauswahl, Diagnosen und Ergebnisse. Er prüft bei Analyse, Autovervollständigung und Testlauf, ob eine Antwort noch zum aktuellen Tab, Projekt und Textstand gehört. `EditorComponent` verbindet die Bausteine im Template. [DslEditorComponent](../frontend/src/ide/editor/dsl-editor.component.ts) · [Workspace](../frontend/src/ide/workspace/workspace.ts)
+`DslEditorComponent` besitzt die Monaco-Instanz und je Tab ein Textmodell mit Cursor- und Scrollposition. `Workspace` verwaltet die Tabs, den DSL-Text für die HTTP-Anfragen, die Projektauswahl, Diagnosen und Ergebnisse. Er prüft bei Analyse, Autovervollständigung und Testlauf, ob eine Antwort noch zum aktuellen Tab, Projekt und Textstand gehört. `IdePageComponent` verbindet die Bausteine im Template und stellt den Arbeitsbereich für die Seite bereit. [IdePageComponent](../frontend/src/ide/ide-page.component.ts) · [DslEditorComponent](../frontend/src/ide/editor/dsl-editor.component.ts) · [Workspace](../frontend/src/ide/workspace/workspace.ts)
 
 ## Was heute schon vorhanden ist
 

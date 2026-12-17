@@ -1,6 +1,6 @@
 # Testplan für die BAU Test-IDE
 
-Der Testplan sichert das Verhalten der IDE vor und nach dem Komponentenumbau. Zuerst wird die Ergebnisansicht aus `EditorComponent` ausgelagert. Die sechs vorhandenen Playwright-Fälle bilden dafür die Ausgangsbasis. Der [fachliche Vertrag](../spec.md) und die [Frontend-Teststrategie](frontend-teststrategie.md) beschreiben die erwarteten Abläufe und die Einrichtung.
+Der Testplan sichert das Verhalten der IDE vor und nach dem Komponentenumbau. Die sieben Browserfälle prüfen die über `IdePageComponent` eingebundene Anwendung. Die erwarteten Abläufe und die Einrichtung sind im fachlichen Vertrag und in der Frontend-Teststrategie beschrieben. [IdePageComponent](../frontend/src/ide/ide-page.component.ts) · [Fachlicher Vertrag](../spec.md) · [Frontend-Teststrategie](frontend-teststrategie.md)
 
 ## Vorhandene Browserfälle
 

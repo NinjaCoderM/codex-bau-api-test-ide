@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { EditorComponent } from './editor.component';
+import { IdePageComponent } from './ide/ide-page.component';
 
-bootstrapApplication(EditorComponent, {
+bootstrapApplication(IdePageComponent, {
   providers: [provideZonelessChangeDetection()],
 }).catch(console.error);
