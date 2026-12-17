@@ -2,21 +2,6 @@ import { expect, test } from '@playwright/test';
 import { editorInput, replaceDsl } from '../support/dsl-editor';
 import { analyzes } from '../support/engine-api';
 
-test('DSL-Fehler sperrt Run und die Fehlermeldung fokussiert den Editor', async ({ page }) => {
-  await page.goto('/');
-  await replaceDsl(page, [
-    'test "Schreibrecht prüfen":',
-    '    saveDraft role="ErrorFall" documentId="10000000-0000-4000-8000-000000000001" internalComment="Sperrtest"',
-  ].join('\n'));
-
-  const errors = page.getByRole('list', { name: 'DSL-Fehler' });
-  const denied = errors.getByRole('button', { name: /Schreibrecht für internalComment fehlt/ });
-  await expect(denied).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeDisabled();
-  await denied.click();
-  await expect(editorInput(page)).toBeFocused();
-});
-
 test('Autovervollständigung ersetzt den eingegebenen Präfix', async ({ page }) => {
   await page.goto('/');
   const prefix = 'test "Vorschlag":\n    saveDraft role="Sachbearbeiter" ';

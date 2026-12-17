@@ -24,11 +24,7 @@
       <div class="panel-head"><h2>DSL-Editor</h2>@if (checking()) { <small>Prüfe …</small> }</div>
       <div class="editor" #editorHost></div>
       @if (errors().length) {
-        <ul class="errors" aria-label="DSL-Fehler">
-          @for (error of errors(); track $index) {
-            <li><button type="button" (click)="pointTo(error)">Zeile {{ error.range.startLineNumber }}, Spalte {{ error.range.startColumn }} · {{ error.message }}</button></li>
-          }
-        </ul>
+        <ul bau-diagnostics [errors]="errors()" (rangeSelected)="pointTo($event)"></ul>
       }
     </section>
     <section bau-test-result [result]="result()"></section>

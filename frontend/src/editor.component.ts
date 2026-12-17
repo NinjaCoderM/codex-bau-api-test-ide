@@ -1,5 +1,6 @@
 import { AfterViewInit, Component, DestroyRef, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import type * as Monaco from 'monaco-editor';
+import { DiagnosticsComponent } from './ide/diagnostics/diagnostics.component';
 import { TestResultComponent } from './ide/results/test-result.component';
 import { EditorTabsComponent } from './ide/tabs/editor-tabs.component';
 import { api, projects, type Completion, type DslError, type Project, type RunResult } from './api';
@@ -10,7 +11,7 @@ type Tab = { id: number; projectId: string; model: Monaco.editor.ITextModel; vie
 
 @Component({
   selector: 'bau-app',
-  imports: [EditorTabsComponent, TestResultComponent],
+  imports: [EditorTabsComponent, DiagnosticsComponent, TestResultComponent],
   templateUrl: './editor.component.html',
 })
 export class EditorComponent implements AfterViewInit {
@@ -124,9 +125,9 @@ export class EditorComponent implements AfterViewInit {
     this.scheduleAnalysis();
   }
 
-  pointTo(error: DslError): void {
-    this.editor?.setSelection(error.range);
-    this.editor?.revealLineInCenter(error.range.startLineNumber);
+  pointTo(range: DslError['range']): void {
+    this.editor?.setSelection(range);
+    this.editor?.revealLineInCenter(range.startLineNumber);
     this.editor?.focus();
   }
 

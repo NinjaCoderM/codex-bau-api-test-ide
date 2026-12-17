@@ -1,0 +1,7 @@
+@for (error of errors(); track $index) {
+  <li>
+    <button type="button" (click)="rangeSelected.emit(error.range)">
+      Zeile {{ error.range.startLineNumber }}, Spalte {{ error.range.startColumn }} · {{ error.message }}
+    </button>
+  </li>
+}

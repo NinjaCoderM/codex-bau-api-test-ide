@@ -16,7 +16,7 @@ tests/
 scripts/            Start, Stopp und die bestehenden HTTP-Prüfungen
 ```
 
-Die Playwright-Suite liegt unter `tests/e2e/`. Die Ergebnisansicht liegt unter `frontend/src/ide/results/`. `TestResultComponent` erhält das Testergebnis vom Editor und verwendet `ActionResultComponent` für den Ergebnisbaum. `EditorTabsComponent` zeigt die Tabs an und meldet das Auswählen oder Anlegen eines Tabs an den Editor. Als weitere Aufteilung sind die Diagnosen, die Monaco-Komponente und der Arbeitsbereich vorgesehen. Monaco besitzt dann die Editor-Instanz und die Textmodelle. Der Arbeitsbereich verwaltet Tab, Projekt, laufende Anfragen und Ergebnisse. [TestResultComponent](../frontend/src/ide/results/test-result.component.ts) · [ActionResultComponent](../frontend/src/ide/results/action-result.component.ts) · [EditorTabsComponent](../frontend/src/ide/tabs/editor-tabs.component.ts)
+Die Playwright-Suite liegt unter `tests/e2e/`. Die Ergebnisansicht liegt unter `frontend/src/ide/results/`. `TestResultComponent` erhält das Testergebnis vom Editor und verwendet `ActionResultComponent` für den Ergebnisbaum. `EditorTabsComponent` zeigt die Tabs an und meldet das Auswählen oder Anlegen eines Tabs an den Editor. `DiagnosticsComponent` zeigt DSL-Fehler mit Zeile und Spalte und meldet die gewählte Fundstelle. Als weitere Aufteilung sind Monaco und der Arbeitsbereich vorgesehen. Monaco besitzt dann die Editor-Instanz und die Textmodelle. Der Arbeitsbereich verwaltet Tab, Projekt, laufende Anfragen und Ergebnisse. [TestResultComponent](../frontend/src/ide/results/test-result.component.ts) · [ActionResultComponent](../frontend/src/ide/results/action-result.component.ts) · [EditorTabsComponent](../frontend/src/ide/tabs/editor-tabs.component.ts) · [DiagnosticsComponent](../frontend/src/ide/diagnostics/diagnostics.component.ts)
 
 ## Was heute schon vorhanden ist
 
@@ -27,7 +27,7 @@ Die Playwright-Suite liegt unter `tests/e2e/`. Die Ergebnisansicht liegt unter `
 | [`scripts/document-smoke.http`](../scripts/document-smoke.http) | Prüft die beiden Baudokument-Szenarien direkt im IntelliJ HTTP Client, einschließlich Weitergabe der Dokument-ID, HTTP 403 und erwartetem HTTP 500. |
 | `.runtime/browser-test.cjs` | Enthält bereits einen lokalen Playwright-Check für Monaco, die Beispieltests, die HTTP-Details, Diagnosen und Autovervollständigung. `.runtime/` wird von Git ignoriert. |
 
-Die Browserfälle greifen die Abläufe aus dem lokalen Browsercheck auf und ergänzen Prüfungen für den Tab- und Projektwechsel. Die Ergebnisfälle liegen in `results.spec.ts` und der Tabwechsel in `workspace.spec.ts`. [Editor-Tests](../tests/e2e/specs/editor.spec.ts) · [Ergebnistests](../tests/e2e/specs/results.spec.ts) · [Tabwechseltest](../tests/e2e/specs/workspace.spec.ts)
+Die Browserfälle greifen die Abläufe aus dem lokalen Browsercheck auf und ergänzen Prüfungen für den Tab- und Projektwechsel. Die Ergebnisfälle liegen in `results.spec.ts`, der Tabwechsel in `workspace.spec.ts` und der DSL-Fehlerfall in `diagnostics.spec.ts`. [Editor-Tests](../tests/e2e/specs/editor.spec.ts) · [Ergebnistests](../tests/e2e/specs/results.spec.ts) · [Tabwechseltest](../tests/e2e/specs/workspace.spec.ts) · [Diagnosetest](../tests/e2e/specs/diagnostics.spec.ts)
 
 ## Wie wir das Verhalten vor dem Umbau festhalten
 
@@ -36,7 +36,7 @@ Als Ausgangsbasis dienen konkrete Prüfungen mit sichtbaren Erwartungen. Die bei
 | Browserfall | Erwartetes Verhalten |
 |---|---|
 | Beispieltests ausführen | Nach Klick auf **Run** erscheinen beide Beispieltests als bestanden. In den aufklappbaren Details des Renderfehler-Falls stehen HTTP 500 und `DOCUMENT_RENDER_ERROR`. |
-| DSL-Fehler anzeigen | Eine unerlaubte Angabe von `internalComment` erzeugt eine Diagnose. **Run** ist deaktiviert. Ein Klick auf die Meldung fokussiert den Editor. |
+| DSL-Fehler anzeigen | Eine unerlaubte Angabe von `internalComment` erzeugt eine Diagnose. **Run** ist deaktiviert. Ein Klick auf die Meldung markiert den fehlerhaften Parameter. Nach der Korrektur wird **Run** wieder aktiviert. |
 | Fehlgeschlagene Erwartung anzeigen | Ein absichtlich falscher Sollwert erzeugt eine Meldung mit Soll- und Istwert. Abhängige Aktionen erscheinen als `SKIPPED`. |
 | Tab und Projekt wechseln | Tabs behalten ihren jeweiligen Text. Eine verspätete Analyse des vorigen Projekts überschreibt die aktuellen Diagnosen nicht. |
 | Autovervollständigung einsetzen | Ein Vorschlag lässt sich in Monaco übernehmen und ersetzt den getippten Präfix. |
